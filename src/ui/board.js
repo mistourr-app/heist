@@ -103,7 +103,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     for (let index = 0; index < next.cells.length; index += 1) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'cell is-hidden';
+      button.className = 'cell ds-cell is-hidden';
       button.dataset.index = String(index);
       button.dataset.icon = '';
       button.tabIndex = index === 0 ? 0 : -1;
@@ -113,7 +113,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
       value.hidden = true;
 
       const corner = document.createElement('span');
-      corner.className = 'cell__corner';
+      corner.className = 'cell__corner ds-cell__corner';
       corner.hidden = true;
 
       button.append(value, corner);
@@ -145,7 +145,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     const value = button.children[0];
     const corner = button.children[1];
 
-    button.className = open ? 'cell is-open' : 'cell is-hidden';
+    button.className = open ? 'cell ds-cell is-open' : 'cell ds-cell is-hidden';
     button.classList.toggle('is-marked', cell.marked);
     value.className = 'cell__value';
     corner.textContent = '';

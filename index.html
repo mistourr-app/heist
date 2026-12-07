@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-ds-theme="casing">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f3ecdf">
+  <meta name="theme-color" content="#f3efe4">
   <meta name="description" content="A three-floor heist. Find keys and plans, crack three safes and escape before the alarm hits 100.">
   <meta name="app-env" content="production">
-  <meta name="app-build" content="ef4f50398a">
+  <meta name="app-build" content="50598784be">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Casing">
@@ -26,14 +26,17 @@
   <link rel="stylesheet" href="./src/styles/settings.css">
   <link rel="stylesheet" href="./src/styles/motion.css">
   <link rel="stylesheet" href="./src/styles/result.css">
+  <link rel="stylesheet" href="./src/styles/compat.css">
+  <link rel="stylesheet" href="./src/styles/vendor/quiet-grid/theme-casing.css">
+  <link rel="stylesheet" href="./src/styles/vendor/quiet-grid/quiet-grid.css">
 </head>
 <body>
   <div id="app" class="app" data-screen="home">
     <section id="home-screen" class="home">
       <h1 id="home-brand" class="home__brand"></h1>
       <div class="home__actions">
-        <button id="home-start" class="button button--primary" type="button"></button>
-        <button id="home-settings-open" class="button" type="button"></button>
+        <button id="home-start" class="button button--primary ds-button ds-button--primary" type="button"></button>
+        <button id="home-settings-open" class="button ds-button ds-button--secondary" type="button"></button>
       </div>
     </section>
 
@@ -58,7 +61,7 @@
               </span>
             </span>
           </p>
-          <button id="game-settings-open" class="icon-button" type="button">
+          <button id="game-settings-open" class="icon-button ds-icon-button" type="button">
             <span class="hamburger" aria-hidden="true">
               <span></span><span></span><span></span>
             </span>
@@ -84,42 +87,42 @@
       </header>
 
       <main class="field">
-        <div id="grid" class="grid" role="group"></div>
+        <div id="grid" class="grid ds-grid" role="group" data-ds-fit="fill" data-ds-separators="gap"></div>
       </main>
     </section>
   </div>
 
-  <dialog id="game-settings" class="sheet" aria-labelledby="game-settings-title">
-    <div class="sheet__panel">
+  <dialog id="game-settings" class="sheet ds-dialog" aria-labelledby="game-settings-title">
+    <div class="sheet__panel ds-dialog__panel">
       <header class="sheet__head">
         <h2 id="game-settings-title" class="sheet__title"></h2>
-        <button id="game-settings-close" class="button" type="button"></button>
+        <button id="game-settings-close" class="button ds-button ds-button--ghost" type="button"></button>
       </header>
-      <div class="settings">
-        <button class="setting" type="button" role="switch" aria-checked="true" data-setting="sound">
-          <span id="game-sound" class="setting__label"></span>
-          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+      <div class="settings ds-settings">
+        <button class="setting ds-setting" type="button" role="switch" aria-checked="true" data-setting="sound">
+          <span id="game-sound" class="setting__label ds-setting__label"></span>
+          <span class="switch ds-switch" aria-hidden="true"><span class="switch__knob ds-switch__knob"></span></span>
         </button>
-        <button class="setting" type="button" role="switch" aria-checked="true" data-setting="music">
-          <span id="game-music" class="setting__label"></span>
-          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        <button class="setting ds-setting" type="button" role="switch" aria-checked="true" data-setting="music">
+          <span id="game-music" class="setting__label ds-setting__label"></span>
+          <span class="switch ds-switch" aria-hidden="true"><span class="switch__knob ds-switch__knob"></span></span>
         </button>
-        <button class="setting" type="button" role="switch" aria-checked="true" data-setting="haptics">
-          <span id="game-haptics" class="setting__label"></span>
-          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        <button class="setting ds-setting" type="button" role="switch" aria-checked="true" data-setting="haptics">
+          <span id="game-haptics" class="setting__label ds-setting__label"></span>
+          <span class="switch ds-switch" aria-hidden="true"><span class="switch__knob ds-switch__knob"></span></span>
         </button>
-        <label class="setting setting--volume" for="game-volume">
-          <span id="game-volume-label" class="setting__label"></span>
+        <label class="setting setting--volume ds-setting" for="game-volume">
+          <span id="game-volume-label" class="setting__label ds-setting__label"></span>
           <span class="volume-control">
             <input id="game-volume" class="volume-control__input" type="range" min="0" max="100" step="1" value="100" data-setting="volume" />
             <output id="game-volume-value" class="volume-control__value" for="game-volume">100</output>
           </span>
         </label>
       </div>
-      <button id="game-test-sound" class="button test-sound" type="button"></button>
-      <div class="sheet__actions">
-        <button id="game-restart" class="button" type="button"></button>
-        <button id="game-exit" class="button" type="button"></button>
+      <button id="game-test-sound" class="button test-sound ds-button ds-button--secondary" type="button"></button>
+      <div class="sheet__actions ds-dialog__actions">
+        <button id="game-restart" class="button ds-button ds-button--secondary" type="button"></button>
+        <button id="game-exit" class="button ds-button ds-button--secondary" type="button"></button>
       </div>
       <footer class="app-footer">
         <p id="game-music-status" class="music-status" aria-live="polite"></p>
@@ -129,34 +132,34 @@
     </div>
   </dialog>
 
-  <dialog id="home-settings" class="sheet" aria-labelledby="home-settings-title">
-    <div class="sheet__panel">
+  <dialog id="home-settings" class="sheet ds-dialog" aria-labelledby="home-settings-title">
+    <div class="sheet__panel ds-dialog__panel">
       <header class="sheet__head">
         <h2 id="home-settings-title" class="sheet__title"></h2>
-        <button id="home-settings-close" class="button" type="button"></button>
+        <button id="home-settings-close" class="button ds-button ds-button--ghost" type="button"></button>
       </header>
-      <div class="settings">
-        <button class="setting" type="button" role="switch" aria-checked="true" data-setting="sound">
-          <span id="home-sound" class="setting__label"></span>
-          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+      <div class="settings ds-settings">
+        <button class="setting ds-setting" type="button" role="switch" aria-checked="true" data-setting="sound">
+          <span id="home-sound" class="setting__label ds-setting__label"></span>
+          <span class="switch ds-switch" aria-hidden="true"><span class="switch__knob ds-switch__knob"></span></span>
         </button>
-        <button class="setting" type="button" role="switch" aria-checked="true" data-setting="music">
-          <span id="home-music" class="setting__label"></span>
-          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        <button class="setting ds-setting" type="button" role="switch" aria-checked="true" data-setting="music">
+          <span id="home-music" class="setting__label ds-setting__label"></span>
+          <span class="switch ds-switch" aria-hidden="true"><span class="switch__knob ds-switch__knob"></span></span>
         </button>
-        <button class="setting" type="button" role="switch" aria-checked="true" data-setting="haptics">
-          <span id="home-haptics" class="setting__label"></span>
-          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        <button class="setting ds-setting" type="button" role="switch" aria-checked="true" data-setting="haptics">
+          <span id="home-haptics" class="setting__label ds-setting__label"></span>
+          <span class="switch ds-switch" aria-hidden="true"><span class="switch__knob ds-switch__knob"></span></span>
         </button>
-        <label class="setting setting--volume" for="home-volume">
-          <span id="home-volume-label" class="setting__label"></span>
+        <label class="setting setting--volume ds-setting" for="home-volume">
+          <span id="home-volume-label" class="setting__label ds-setting__label"></span>
           <span class="volume-control">
             <input id="home-volume" class="volume-control__input" type="range" min="0" max="100" step="1" value="100" data-setting="volume" />
             <output id="home-volume-value" class="volume-control__value" for="home-volume">100</output>
           </span>
         </label>
       </div>
-      <button id="home-test-sound" class="button test-sound" type="button"></button>
+      <button id="home-test-sound" class="button test-sound ds-button ds-button--secondary" type="button"></button>
       <footer class="app-footer">
         <p id="footer-no-account"></p>
         <p id="footer-offline"></p>
@@ -168,26 +171,26 @@
     </div>
   </dialog>
 
-  <dialog id="confirm" class="sheet sheet--confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
-    <div class="sheet__panel">
+  <dialog id="confirm" class="sheet sheet--confirm ds-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <div class="sheet__panel ds-dialog__panel">
       <h2 id="confirm-title" class="sheet__title"></h2>
       <p id="confirm-text" class="sheet__text"></p>
-      <div class="sheet__actions">
-        <button id="confirm-cancel" class="button" type="button"></button>
-        <button id="confirm-ok" class="button button--solid" type="button"></button>
+      <div class="sheet__actions ds-dialog__actions">
+        <button id="confirm-cancel" class="button ds-button ds-button--secondary" type="button"></button>
+        <button id="confirm-ok" class="button button--solid ds-button ds-button--primary" type="button"></button>
       </div>
     </div>
   </dialog>
 
-  <dialog id="result" class="result" aria-labelledby="result-title" aria-describedby="result-text result-reason">
-    <div class="result__card">
-      <div id="result-kicker" class="result__kicker"></div>
-      <h2 id="result-title" class="result__title"></h2>
-      <p id="result-text" class="result__text"></p>
-      <p id="result-reason" class="result__reason" hidden></p>
-      <div class="result__actions">
-        <button id="result-view" class="button" type="button"></button>
-        <button id="result-new" class="button button--solid" type="button"></button>
+  <dialog id="result" class="result ds-result" aria-labelledby="result-title" aria-describedby="result-text result-reason">
+    <div class="result__card ds-result__card">
+      <div id="result-kicker" class="result__kicker ds-result__kicker"></div>
+      <h2 id="result-title" class="result__title ds-result__title"></h2>
+      <p id="result-text" class="result__text ds-result__text"></p>
+      <p id="result-reason" class="result__reason ds-result__reason" hidden></p>
+      <div class="result__actions ds-result__actions">
+        <button id="result-view" class="button ds-button ds-button--secondary" type="button"></button>
+        <button id="result-new" class="button button--solid ds-button ds-button--primary" type="button"></button>
       </div>
     </div>
   </dialog>
