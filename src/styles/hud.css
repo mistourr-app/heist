@@ -95,6 +95,13 @@
   gap: 6px;
 }
 
+/* Inventory slots read left to right: icon, then label. Empty and filled
+   states differ in both icon and text, not only the icon accent. */
+.slots .slot {
+  justify-content: flex-start;
+  text-align: left;
+}
+
 #slot-key {
   --slot-color: var(--key-green);
 }
@@ -111,23 +118,26 @@
   width: 18px;
   height: 18px;
   color: var(--ds-text-muted);
-  opacity: 0.45;
-  transition:
-    color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
-    opacity var(--ds-motion-duration-base) var(--ds-motion-ease-out);
+  transition: color var(--ds-motion-duration-base) var(--ds-motion-ease-out);
 }
 
 .slot.is-filled .slot__icon {
   color: var(--slot-color);
-  opacity: 1;
 }
 
 .slot__label {
   min-width: 0;
   overflow: hidden;
+  color: var(--ds-text-muted);
   line-height: var(--ds-font-line-heading);
+  text-align: left;
   text-overflow: ellipsis;
   white-space: normal;
+  transition: color var(--ds-motion-duration-base) var(--ds-motion-ease-out);
+}
+
+.slot.is-filled .slot__label {
+  color: var(--ds-text-primary);
 }
 
 .slot.is-spent {
