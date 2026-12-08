@@ -31,7 +31,7 @@
   padding:
     max(8px, env(safe-area-inset-top))
     max(var(--ds-layout-page-pad), env(safe-area-inset-right))
-    max(8px, env(safe-area-inset-bottom))
+    var(--ds-layout-bottom-inset)
     max(var(--ds-layout-page-pad), env(safe-area-inset-left));
 }
 

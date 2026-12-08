@@ -4,8 +4,8 @@ Static production build of Casing, a three-floor heist puzzle.
 
 - Play: https://mistourr-app.github.io/casing/
 - Version: 0.1.0
-- Build: a925884168
-- Design system: Quiet Grid 0.4.4
+- Build: c00c67c084
+- Design system: Quiet Grid 0.4.5
 
 This repository contains the deploy artifact only. The game runs fully in the browser and works offline after the first load.
 
