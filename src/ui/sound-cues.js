@@ -1,4 +1,4 @@
-/** Approved 41-cue sound map and game-event mapping. Pure; no audio objects. */
+/** Approved 40-cue sound map and game-event mapping. Pure; no audio objects. */
 
 import { EVENT, PLAN_TYPE } from '../engine/constants.js';
 
@@ -42,7 +42,6 @@ export const CUE = Object.freeze({
   highAlarm: 'highAlarm',
   lose: 'lose',
   win: 'win',
-  ambient: 'ambient',
   tension: 'tension',
 });
 
@@ -86,7 +85,6 @@ export const CUE_IDS = Object.freeze({
   [CUE.highAlarm]: 'S-37',
   [CUE.lose]: 'S-38',
   [CUE.win]: 'S-39',
-  [CUE.ambient]: 'S-40',
   [CUE.tension]: 'S-41',
 });
 

@@ -1,168 +1,52 @@
-.grid {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--cols, 10), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--rows, 16), minmax(0, 1fr));
-  gap: 1px;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  background: var(--line-strong);
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
+/*
+ * Casing board states. Grid geometry, cell type, gap lines and focus all come
+ * from Quiet Grid; this file only maps game state to DS cell variables.
+ */
 
-.cell {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  background: var(--cell-paper);
-  color: var(--cell-ink);
-  font-family: var(--font-mono);
-  font-size: clamp(11px, 3vw, 14px);
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    background-color var(--duration) var(--ease),
-    color var(--duration) var(--ease),
-    box-shadow var(--duration) var(--ease);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.cell.is-hidden {
-  background:
-    repeating-linear-gradient(
-      135deg,
-      transparent 0 5px,
-      rgba(32, 32, 29, 0.055) 5px 6px
-    ),
-    var(--cell-paper);
-}
-
-.cell.is-marked {
-  box-shadow: inset 0 0 0 1px var(--cell-ink);
-}
-
-.cell.is-marked::after {
-  content: "";
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--cell-ink);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--cell-ink) 0 2px, transparent 2.2px);
-  pointer-events: none;
-}
-
-.cell.is-empty {
-  background: var(--paper-2);
-  color: var(--cell-ink);
-}
-
-.cell.is-zero {
-  color: var(--muted);
-}
-
-.cell.is-heavy {
-  font-weight: 800;
-}
-
-.grid[data-layout="boxed"] .cell {
-  font-size: clamp(12px, calc(var(--cell-size, 40px) * 0.38), 26px);
-}
-
-.grid[data-layout="boxed"] .cell.is-empty {
-  font-size: clamp(18px, calc(var(--cell-size, 40px) * 0.38), 22px);
-}
-
-.grid[data-layout="fill"] .cell.is-empty {
-  font-size: 15px;
-}
-
-.grid[data-layout="boxed"] .cell__icon {
-  width: clamp(16px, calc(var(--cell-size, 40px) * 0.42), 28px);
-  height: clamp(16px, calc(var(--cell-size, 40px) * 0.42), 28px);
-}
-
-
-
-.cell.is-entry {
+#grid .is-entry {
   --cell-color: var(--entry-ink);
 }
 
-.cell.is-guard,
-.cell.is-camera {
+#grid .is-guard,
+#grid .is-camera {
   --cell-color: var(--enemy-red);
 }
 
-.cell.is-key {
+#grid .is-key {
   --cell-color: var(--key-green);
 }
 
-.cell.is-plan {
+#grid .is-plan {
   --cell-color: var(--plan-blue);
 }
 
-.cell.is-artifact,
-.cell.is-safe {
+#grid .is-artifact,
+#grid .is-safe {
   --cell-color: var(--artifact-yellow);
 }
 
-.cell.is-exit {
+#grid .is-exit {
   --cell-color: var(--exit-green);
 }
 
-.cell.is-passive {
-  background: var(--cell-paper);
-  color: var(--cell-color, var(--cell-ink));
+/* Passive: paper cell, semantic glyph. Active: semantic fill, paper glyph. */
+#grid .is-passive {
+  --ds-cell-fg: var(--cell-color);
 }
 
-.cell.is-active {
-  background: var(--cell-color, var(--cell-ink));
-  color: var(--cell-paper);
+#grid .is-active {
+  --ds-cell-bg: var(--cell-color);
+  --ds-cell-fg: var(--ds-cell-active-fg);
+  --ds-focus-ring: var(--ds-cell-active-fg);
 }
 
-.cell__icon {
-  display: block;
-  width: clamp(14px, 4.4vw, 18px);
-  height: clamp(14px, 4.4vw, 18px);
-  color: currentColor;
-  pointer-events: none;
+/* Paper on the artifact yellow is too faint; keep the ink ring on the safe. */
+#grid .is-active.is-safe {
+  --ds-focus-ring: var(--cell-ink);
 }
 
-
-
-.cell.has-corner .cell__icon {
-  width: 15px;
-  height: 15px;
-}
-
-/* Nudge the icon just clear of the badge on the smaller F2 cells. */
-.grid[data-layout="boxed"] .cell.has-corner .cell__icon {
-  transform: translate(2px, 2px);
-}
-
-/* On the dense F3 grid the badge needs a reserved corner; on F1/F2 the
-   centered icon already clears it. */
-.grid[data-layout="fill"] .cell.has-corner {
-  padding: 15px 0 0 15px;
-}
-
-.cell__corner {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
+/* Threat badge: a boxed corner number, not a bare annotation. */
+#grid .cell-badge {
   display: grid;
   place-items: center;
   min-width: 15px;
@@ -172,41 +56,20 @@
   border: 1px solid var(--cell-ink);
   background: var(--cell-paper);
   color: var(--cell-ink);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
   pointer-events: none;
 }
 
-@media (min-width: 380px) {
-  .cell__corner {
-    font-size: 12px;
-  }
+#grid .has-corner .ds-cell__icon {
+  width: 15px;
+  height: 15px;
 }
 
-.cell:focus-visible {
-  z-index: 2;
-  outline: 2px solid var(--ink);
-  outline-offset: -3px;
+#grid[data-layout="boxed"] .has-corner .ds-cell__icon {
+  transform: translate(2px, 2px);
 }
 
-.cell.is-active:focus-visible {
-  outline-color: var(--cell-paper);
-}
-
-.cell.is-active.is-safe:focus-visible {
-  outline-color: var(--cell-ink);
-}
-
-@media (hover: hover) {
-  .cell.is-hidden:hover,
-  .cell.is-passive:hover,
-  .cell.is-empty:hover {
-    background-color: #fffaf1;
-  }
-
-  .cell.is-active:hover {
-    filter: brightness(0.92);
-  }
+/* On the dense fill grid the badge needs a reserved corner. Move the glyph
+   instead of changing DS cell padding. */
+#grid[data-layout="fill"] .has-corner .ds-cell__value {
+  transform: translate(4px, 4px);
 }

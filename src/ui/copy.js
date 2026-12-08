@@ -98,6 +98,11 @@ export const COPY = Object.freeze({
       reason: `A ${source} on floor ${run.floorIndex + 1}.`,
     };
   },
+  resultStats: {
+    artifacts: 'Artifacts',
+    alarm: 'Alarm',
+    floor: 'Floor',
+  },
   newHeist: 'New heist',
   newHeistLabel: 'Start a new heist',
   viewBoard: 'View board',
@@ -201,13 +206,18 @@ export const COPY = Object.freeze({
   music: 'Music',
   haptics: 'Haptics',
   volume: 'Volume',
-  testSound: 'Test sound: tick / thud / chime',
   musicCredit: 'Ambient music: "Ana" provided by mobygratis.',
   musicStatus: {
     off: 'Music off',
     loading: 'Ana loading',
     ready: 'Ana ready',
-    fallback: 'Fallback (silent)',
+    unavailable: 'Music unavailable',
+  },
+  hapticsUnavailable: {
+    short: 'unavailable',
+    ios: 'Haptics are not available on iPhone or iPad in this browser.',
+    androidFirefox: 'Haptics are not available in Android Firefox. Use Chrome.',
+    generic: 'Haptics are not available in this browser.',
   },
   restart: 'Restart',
   exit: 'Exit',
@@ -225,5 +235,6 @@ export const COPY = Object.freeze({
   footerNoAccount: 'No account. No ads. No analytics.',
   footerOffline: 'Works offline after the first load.',
   footerVersion: (build) => `Version ${VERSION}+${build}`,
+  homeVersion: (build) => `v${VERSION}+${build}`,
   footerSaved: 'Settings are saved on this device.',
 });

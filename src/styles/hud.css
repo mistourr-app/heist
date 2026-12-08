@@ -1,59 +1,8 @@
-.hud {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.hud__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-}
-
-.hud__stats {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-  min-width: 0;
-  margin: 0;
-  overflow: visible;
-  color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-.hud__stat {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  min-width: 0;
-}
-
-.hud__stat-label {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.hud__stat-value {
-  font-size: 17px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-
-.hud__dot {
-  color: var(--line-strong);
-  font-weight: 400;
-}
+/*
+ * HUD content hooks only. Appbar, pips, icon button and status typography all
+ * come from Quiet Grid; this file keeps the one-line stats layout, alarm pulse,
+ * inventory layout and the two-line notice reservation.
+ */
 
 #alarm-value {
   display: inline-block;
@@ -61,17 +10,11 @@
 }
 
 #alarm-value.is-alarm-strong {
-  color: var(--danger);
   animation: alarm-pulse-strong 300ms ease-out;
 }
 
 #alarm-value.is-alarm-soft {
-  color: var(--danger);
   animation: alarm-pulse-soft 220ms ease-out;
-}
-
-.notice.is-alarm {
-  color: var(--danger);
 }
 
 @keyframes alarm-pulse-strong {
@@ -98,65 +41,52 @@
   #alarm-value.is-alarm-strong,
   #alarm-value.is-alarm-soft {
     animation: none;
-    font-weight: inherit;
-    box-shadow: inset 0 -2px 0 var(--danger);
+    box-shadow: inset 0 -2px 0 var(--ds-state-error);
   }
 }
 
-.hud__artifacts {
-  display: inline-flex;
+.hud__stats {
+  display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--ds-space-1);
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.hud__stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--ds-space-1);
   min-width: 0;
 }
 
-.artifact-pips {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+#artifact-stat {
+  flex-wrap: nowrap;
 }
 
-.artifact-pips span {
-  display: block;
-  width: 7px;
-  height: 7px;
-  border: 1px solid var(--artifact-yellow);
-  transform: rotate(45deg);
+.hud__stat-label {
+  color: var(--ds-text-muted);
+  font-family: var(--ds-font-family-ui);
+  font-size: var(--ds-font-size-sm);
+  font-weight: var(--ds-font-weight-medium);
+  line-height: var(--ds-font-line-heading);
 }
 
-.artifact-pips span.is-filled {
-  background: var(--artifact-yellow);
+.hud__stat-value {
+  color: var(--ds-text-primary);
+  font-family: var(--ds-font-family-mono);
+  font-size: var(--ds-font-size-lg);
+  font-weight: var(--ds-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ds-font-line-heading);
 }
 
-.icon-button {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.icon-button:hover {
-  color: var(--gold);
-}
-
-.hamburger {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 18px;
-}
-
-.hamburger span {
-  display: block;
-  width: 100%;
-  height: 2px;
-  background: currentColor;
+.hud__dot {
+  color: var(--ds-text-muted);
+  font-family: var(--ds-font-family-ui);
+  font-size: var(--ds-font-size-sm);
+  line-height: var(--ds-font-line-heading);
 }
 
 .slots {
@@ -165,64 +95,39 @@
   gap: 6px;
 }
 
-.slot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  min-height: 42px;
-  padding: 0 6px;
-  overflow: hidden;
-  border: 1px dashed var(--line-strong);
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  cursor: pointer;
-  transition:
-    border-color var(--duration) var(--ease),
-    color var(--duration) var(--ease),
-    background-color var(--duration) var(--ease);
-}
-
 #slot-key {
   --slot-color: var(--key-green);
-  --slot-soft: rgba(63, 107, 79, 0.13);
 }
 
 #slot-object,
 #slot-enemy {
   --slot-color: var(--plan-blue);
-  --slot-soft: rgba(63, 95, 107, 0.13);
 }
 
 .slot__icon {
-  display: block;
+  display: grid;
   flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  color: var(--slot-color, var(--gold));
-  opacity: 0.35;
-}
-
-.slot__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.slot.is-filled {
-  border-style: solid;
-  border-color: var(--slot-color, var(--gold));
-  color: var(--ink);
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--ds-text-muted);
+  opacity: 0.45;
+  transition:
+    color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
+    opacity var(--ds-motion-duration-base) var(--ds-motion-ease-out);
 }
 
 .slot.is-filled .slot__icon {
+  color: var(--slot-color);
   opacity: 1;
+}
+
+.slot__label {
+  min-width: 0;
+  overflow: hidden;
+  line-height: var(--ds-font-line-heading);
+  text-overflow: ellipsis;
+  white-space: normal;
 }
 
 .slot.is-spent {
@@ -231,95 +136,48 @@
 
 @keyframes slot-spent {
   from {
-    background-color: var(--slot-soft, var(--gold-soft));
+    opacity: 0.45;
   }
   to {
-    background-color: transparent;
+    opacity: 1;
   }
 }
 
-.notice {
-  min-height: 20px;
-  margin: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+#notice {
+  /* Content hook only: reserve two lines (1.5 line-height) so notices do not
+     shift the board. ID specificity beats the DS `.ds-status` min-height
+     without touching the component. Typography comes from
+     `.ds-status--wrap`. */
+  min-height: 3em;
 }
 
-@media (max-width: 379px) {
-  .hud__top {
-    gap: 4px;
-  }
-
-  .hud__stats {
-    gap: 3px;
-  }
-
-  .hud__stat {
-    gap: 3px;
-  }
-
-  .slot {
-    gap: 4px;
-    padding: 0 4px;
-    font-size: 11px;
-  }
-}
-
-/* 200% reflow: stack each label over its value so the header still fits. */
+/* 200% reflow: one stats row keeps values and pips, labels are in aria. */
 @media (max-width: 300px) {
-  .hud__stats {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    gap: 0 4px;
-    width: 100%;
-  }
-
-  .hud__dot {
-    display: none;
-  }
-
-  .hud__stat {
-    flex-direction: column;
+  #hud {
     gap: 0;
   }
 
-  .hud__stat-value {
-    font-size: 16px;
-    line-height: 1.1;
+  .hud__stat-label {
+    display: none;
   }
 
-  .hud__artifacts {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+  .hud__stats {
+    gap: 0;
   }
 
-  .slot {
-    min-height: 48px;
+  .hud__dot {
+    margin-right: var(--ds-space-1);
+  }
+
+  .slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .slot:last-child {
+    grid-column: 1 / -1;
   }
 
   .slot__icon {
     display: none;
-  }
-
-  .slot__label {
-    white-space: normal;
-    line-height: 1.15;
-    text-overflow: clip;
-  }
-
-  .notice {
-    display: -webkit-box;
-    overflow: hidden;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
 }

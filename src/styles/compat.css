@@ -1,6 +1,7 @@
 /*
  * Casing → Quiet Grid compatibility layer.
  * One or two releases only: map legacy variables to DS tokens, do not add values.
+ * No DS class selectors here; board-specific hooks use data attributes instead.
  */
 :root {
   --paper: var(--ds-bg-canvas);
@@ -9,7 +10,7 @@
   --ink: var(--ds-text-primary);
   --muted: var(--ds-text-muted);
   --line: var(--ds-border-line);
-  --line-strong: var(--ds-border-grid);
+  --line-strong: var(--ds-border-strong);
   --gold: var(--ds-accent-primary);
   --gold-soft: var(--ds-accent-soft);
   --gold-ink: var(--ds-accent-ink);
@@ -35,76 +36,25 @@
 }
 
 /*
- * Quiet Grid pilot additions.
- * Legacy .grid/.cell geometry stays authoritative; these rules only map the
- * legacy board variables onto the DS grid and protect Casing specifics.
+ * Board-specific variables: Casing's dense fill grid keeps its own cell font
+ * and threat badge. The DS grid/cell contract is unchanged.
  */
-.grid.ds-grid {
-  --ds-grid-cols: var(--cols, 10);
-  --ds-grid-rows: var(--rows, 16);
+[data-ds-fit] {
   --ds-grid-gap: 1px;
-  --ds-cell-font: clamp(11px, 3vw, 14px);
-}
-
-/* DS cell states assume notes: keep Casing adjacency numbers at legacy tones. */
-.grid.ds-grid .cell.is-empty {
-  color: var(--cell-ink);
-}
-
-.grid.ds-grid .cell.is-zero {
-  color: var(--muted);
-}
-
-/* Keep the threat badge at the legacy size, weight and corner offset. */
-.grid.ds-grid .cell {
+  --ds-cell-font: 14px;
   --ds-cell-corner-size: 11px;
   --ds-cell-corner-weight: 800;
   --ds-cell-corner-inset: 0;
 }
 
+@media (max-width: 379px) {
+  [data-ds-fit] {
+    --ds-cell-font: 13px;
+  }
+}
+
 @media (min-width: 380px) {
-  .grid.ds-grid .cell {
+  [data-ds-fit] {
     --ds-cell-corner-size: 12px;
   }
-}
-
-/* Keep Casing's sheet frame: 360px cap, panel padding and gold top rule. */
-.sheet.ds-dialog {
-  --ds-layout-dialog-max: 360px;
-}
-
-.sheet.ds-dialog .ds-dialog__panel {
-  gap: 14px;
-  padding: 18px;
-  border: 1px solid var(--ink);
-  border-top: 3px solid var(--gold);
-}
-
-@media (max-width: 379px) {
-  .sheet.ds-dialog .ds-dialog__panel {
-    gap: 12px;
-    padding: 16px;
-  }
-}
-
-@media (max-width: 300px) {
-  .sheet.ds-dialog {
-    padding: 10px;
-  }
-
-  .sheet.ds-dialog .ds-dialog__panel {
-    gap: 10px;
-    padding: 12px;
-  }
-}
-
-/* aria-checked lives on .setting, so DS switch state needs the legacy hook. */
-.setting[aria-checked="true"] .ds-switch {
-  background: var(--ds-text-primary);
-  border-color: var(--ds-text-primary);
-}
-
-.setting[aria-checked="true"] .ds-switch .ds-switch__knob {
-  left: 22px;
-  background: var(--ds-bg-canvas);
 }

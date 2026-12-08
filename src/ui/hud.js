@@ -3,18 +3,20 @@ import { COPY } from './copy.js';
 import { createIcon } from './icons.js';
 
 /**
- * Compact header: floor, alarm, artifacts, settings; then three inventory
- * stamps and one status line. No brand and no bottom bar.
+ * HUD composition: one appbar stats line (floor, alarm, artifacts), settings,
+ * three inventory buttons and one status line. No brand, no bottom bar.
  */
 export function createHud(root, { onSettings, onSlot } = {}) {
   const refs = {
+    floorStat: root.querySelector('#floor-stat'),
     floorLabel: root.querySelector('#floor-label'),
     floor: root.querySelector('#floor-value'),
+    alarmStat: root.querySelector('#alarm-stat'),
     alarmLabel: root.querySelector('#alarm-label'),
     alarm: root.querySelector('#alarm-value'),
     artifactStat: root.querySelector('#artifact-stat'),
     artifactLabel: root.querySelector('#artifact-label'),
-    artifactPips: [...root.querySelectorAll('#artifact-pips span')],
+    artifactPips: [...root.querySelectorAll('#artifact-stat .ds-pip')],
     settings: root.querySelector('#game-settings-open'),
     notice: root.querySelector('#notice'),
     slots: {
@@ -37,7 +39,10 @@ export function createHud(root, { onSettings, onSlot } = {}) {
   const slots = ['key', 'objectPlan', 'enemyPlan'];
   for (const slot of slots) {
     refs.labels[slot].textContent = COPY.slotLabels[slot];
-    const icon = createIcon(slot === 'objectPlan' ? 'objectPlan' : slot === 'enemyPlan' ? 'enemyPlan' : 'key', 'slot__icon');
+    const icon = createIcon(
+      slot === 'objectPlan' ? 'objectPlan' : slot === 'enemyPlan' ? 'enemyPlan' : 'key',
+      'ds-icon',
+    );
     if (icon) refs.icons[slot].appendChild(icon);
     refs.slots[slot].addEventListener('click', () => onSlot?.(slot));
   }
@@ -72,11 +77,21 @@ export function createHud(root, { onSettings, onSlot } = {}) {
   function update(run) {
     const sameRun = previousSeed === run.seed;
     const floor = run.floors[run.floorIndex];
-    refs.floor.textContent = COPY.floorValue(
+    const floorValue = COPY.floorValue(
       run.floorIndex + 1,
       run.floors.length,
     );
-    refs.alarm.textContent = COPY.alarmValue(run.alarm, run.alarmMax);
+    refs.floor.textContent = floorValue;
+    refs.floorStat.setAttribute(
+      'aria-label',
+      `${COPY.floorLabel} ${floorValue}`,
+    );
+    const alarmValue = COPY.alarmValue(run.alarm, run.alarmMax);
+    refs.alarm.textContent = alarmValue;
+    refs.alarmStat.setAttribute(
+      'aria-label',
+      `${COPY.alarmLabel} ${alarmValue}`,
+    );
     refs.artifactStat.setAttribute(
       'aria-label',
       COPY.artifactAria(floor.artifactsTaken),
@@ -115,13 +130,13 @@ export function createHud(root, { onSettings, onSlot } = {}) {
     const profile = feedbackFor(source);
     if (alarmPulseTimer !== null) clearTimeout(alarmPulseTimer);
     refs.alarm.classList.remove('is-alarm-strong', 'is-alarm-soft');
-    refs.notice.classList.remove('is-alarm');
+    refs.notice.classList.remove('ds-status--danger');
     void refs.alarm.offsetWidth;
     refs.alarm.classList.add(profile.className);
-    refs.notice.classList.add('is-alarm');
+    refs.notice.classList.add('ds-status--danger');
     alarmPulseTimer = window.setTimeout(() => {
       refs.alarm.classList.remove('is-alarm-strong', 'is-alarm-soft');
-      refs.notice.classList.remove('is-alarm');
+      refs.notice.classList.remove('ds-status--danger');
       alarmPulseTimer = null;
     }, profile.duration + 20);
   }

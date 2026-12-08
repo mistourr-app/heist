@@ -8,8 +8,19 @@ import {
   tapCell,
 } from '../engine/game.js';
 import { rowsForBox } from '../engine/geometry.js';
-import { actionableFor, currentFloor } from '../engine/selectors.js';
-import { createAudio } from './audio.js';
+import {
+  actionableFor,
+  currentFloor,
+  pendingSafeUnlock,
+} from '../engine/selectors.js';
+import { createFeedback } from '../styles/vendor/quiet-grid/quiet-grid-feedback.js';
+import {
+  createAnaLoader,
+  TRACK_CACHE,
+  TRACK_FADE_IN,
+  TRACK_FADE_OUT,
+  TRACK_FALLBACK_MS,
+} from './ana-track.js';
 import { createBoardView } from './board.js';
 import { COPY } from './copy.js';
 import {
@@ -17,7 +28,7 @@ import {
   feedbackFor,
   recentFlashes,
 } from './alarm-feedback.js';
-import { vibrate, vibrateForEvent } from './haptics.js';
+import { casingCueKit, CUE } from './feedback-kit.js';
 import { createHud } from './hud.js';
 import {
   addFlightCover,
@@ -27,13 +38,7 @@ import {
   removeFlightLayer,
 } from './motion.js';
 import { createResultView } from './result.js';
-import {
-  loadSettings,
-  saveSettings,
-  setVolume,
-  toggleSetting,
-} from './settings.js';
-import { CUE } from './sound-cues.js';
+import { createSettingsStorage, loadSettings } from './settings.js';
 
 function randomSeed() {
   const cryptoApi = globalThis.crypto;
@@ -64,21 +69,55 @@ export function createApp(root) {
 
   let run = null;
   let pendingConfirm = null;
+  let confirmReturn = null;
   let animating = false;
+  let pendingAutoUnlock = false;
+  /** Invalidates in-flight animations when the run or floor changes. */
+  let runEpoch = 0;
+  const activeFlightLayers = new Set();
   let flashTimes = [];
   let fieldFlashTimer = null;
   const alarmTicks = new Set();
   let settings = loadSettings();
-  const audio = createAudio({
-    getSettings: () => settings,
-    trackUrl: new URL('./assets/audio/moby/ana.mp3', document.baseURI).href,
-    onStatus: () => syncMusicStatus(),
-  });
-  const settingButtons = [...root.querySelectorAll('.setting[data-setting]')];
+  const settingButtons = [...root.querySelectorAll('button[data-setting]')];
   const volumeInputs = [...root.querySelectorAll('input[data-setting="volume"]')];
+  let hapticsSupport = { supported: true, reason: 'api' };
 
-  root.addEventListener('pointerdown', () => audio.unlock(), { passive: true });
-  root.addEventListener('keydown', () => audio.unlock());
+  const anaLoader = createAnaLoader();
+  const feedback = createFeedback({
+    cueKit: casingCueKit,
+    storage: createSettingsStorage(),
+    sound: settings.sound,
+    music: settings.music,
+    haptics: settings.haptics,
+    volume: settings.volume,
+    track: {
+      enabled: true,
+      fallbackAfterMs: TRACK_FALLBACK_MS,
+      url: new URL('./assets/audio/moby/ana.mp3', document.baseURI).href,
+      cacheName: TRACK_CACHE,
+      loop: true,
+      gain: 1,
+      fadeIn: TRACK_FADE_IN,
+      fadeOut: TRACK_FADE_OUT,
+      loader: anaLoader,
+    },
+    onStatus: (state) => {
+      settings = state.settings;
+      hapticsSupport = state.haptics;
+      syncMusicStatus(state);
+      syncHapticsSupport();
+    },
+    onChange: (next) => {
+      settings = next;
+      syncSettingsUI();
+    },
+  });
+  settings = feedback.getSettings();
+  hapticsSupport = feedback.getState().haptics;
+
+  root.addEventListener('pointerdown', () => feedback.unlock(), { passive: true });
+  root.addEventListener('keydown', () => feedback.unlock());
 
   const resultView = createResultView(root, {
     onNew: () => {
@@ -86,7 +125,7 @@ export function createApp(root) {
       newRun({ focusBoard: true });
     },
     onView: () => {
-      audio.playCue(CUE.resultOpen);
+      playCue(CUE.resultOpen);
       if (run) board.focusIndex(currentFloor(run).entryIndex);
       updateAmbient();
     },
@@ -94,15 +133,15 @@ export function createApp(root) {
   const hud = createHud(root, {
     onSettings: () => {
       if (!animating) {
-        audio.unlock();
-        audio.playCue(CUE.settingsOpen);
+        feedback.unlock();
+        playCue(CUE.settingsOpen);
         openDialog(gameSettings);
       }
     },
     onSlot: (slot) => {
       if (!run || animating) return;
-      audio.unlock();
-      audio.playCue(CUE.ui);
+      feedback.unlock();
+      playCue(CUE.ui);
       hud.say(COPY.slotDescription(slot, run));
     },
   });
@@ -117,12 +156,15 @@ export function createApp(root) {
   document.title = BRAND;
 
   setText(root, '#home-brand', BRAND);
-  setText(root, '#home-start', COPY.start);
-  setText(root, '#home-settings-open', COPY.settings);
+  setText(root, '#home-start-label', COPY.start);
+  setText(root, '#home-settings-open-label', COPY.settings);
   setText(root, '#game-settings-title', COPY.settingsTitle);
   setText(root, '#home-settings-title', COPY.settingsTitle);
-  setText(root, '#game-settings-close', COPY.close);
-  setText(root, '#home-settings-close', COPY.close);
+  setText(root, '#game-settings-done', COPY.close);
+  setText(root, '#home-settings-done', COPY.close);
+  for (const selector of ['#game-settings-close', '#home-settings-close', '#confirm-close']) {
+    root.querySelector(selector)?.setAttribute('aria-label', COPY.close);
+  }
   setText(root, '#game-sound', COPY.sound);
   setText(root, '#game-music', COPY.music);
   setText(root, '#game-haptics', COPY.haptics);
@@ -131,8 +173,6 @@ export function createApp(root) {
   setText(root, '#home-haptics', COPY.haptics);
   setText(root, '#game-volume-label', COPY.volume);
   setText(root, '#home-volume-label', COPY.volume);
-  setText(root, '#game-test-sound', COPY.testSound);
-  setText(root, '#home-test-sound', COPY.testSound);
   setText(root, '#game-music-credit', COPY.musicCredit);
   setText(root, '#home-music-credit', COPY.musicCredit);
   setText(root, '#game-restart', COPY.restart);
@@ -149,14 +189,11 @@ export function createApp(root) {
   }
   for (const input of volumeInputs) {
     input.addEventListener('input', () => {
-      audio.unlock();
-      settings = setVolume(settings, input.value);
-      saveSettings(settings);
-      syncSettingsUI();
-      audio.applySettings(settings);
+      feedback.unlock();
+      feedback.setVolume(input.value);
     });
     input.addEventListener('change', () => {
-      audio.playCue(CUE.ui);
+      playCue(CUE.ui);
     });
   }
   syncSettingsUI();
@@ -167,58 +204,72 @@ export function createApp(root) {
   const build = buildMeta && !buildMeta.startsWith('__') ? buildMeta : 'dev';
   setText(root, '#footer-version', COPY.footerVersion(build));
   setText(root, '#game-footer-version', COPY.footerVersion(build));
+  setText(root, '#home-version', COPY.homeVersion(build));
 
   root.querySelector('#home-start').addEventListener('click', () => {
-    audio.unlock();
-    audio.playCue(CUE.start);
-    vibrate(CUE.start, { enabled: settings.haptics, navigatorRef: navigator });
-    startGame();
+    feedback.unlock().then(() => {
+      playCue(CUE.start);
+      feedback.vibrate(CUE.start);
+      startGame();
+    });
   });
   root.querySelector('#home-settings-open').addEventListener('click', () => {
-    audio.unlock();
-    audio.playCue(CUE.settingsOpen);
+    feedback.unlock();
+    playCue(CUE.settingsOpen);
     openDialog(homeSettings);
   });
-  root.querySelector('#home-settings-close').addEventListener('click', () => {
-    audio.playCue(CUE.settingsClose);
-    closeDialog(homeSettings);
+  for (const [selector, dialog] of [
+    ['#home-settings-close', homeSettings],
+    ['#home-settings-done', homeSettings],
+    ['#game-settings-close', gameSettings],
+    ['#game-settings-done', gameSettings],
+  ]) {
+    root.querySelector(selector).addEventListener('click', () => {
+      playCue(CUE.settingsClose);
+      closeDialog(dialog);
+    });
+  }
+  root.querySelector('#confirm-close').addEventListener('click', () => {
+    playCue(CUE.settingsClose);
+    closeDialog(confirmDialog);
   });
-  root.querySelector('#game-settings-close').addEventListener('click', () => {
-    audio.playCue(CUE.settingsClose);
-    closeDialog(gameSettings);
+  root.querySelector('#game-restart').addEventListener('click', (event) => {
+    playCue(CUE.restartOpen);
+    feedback.vibrate(CUE.restartOpen);
+    askConfirm('restart', event.currentTarget);
   });
-  root.querySelector('#game-restart').addEventListener('click', () => {
-    audio.playCue(CUE.restartOpen);
-    vibrate(CUE.restartOpen, { enabled: settings.haptics, navigatorRef: navigator });
-    askConfirm('restart');
+  root.querySelector('#game-exit').addEventListener('click', (event) => {
+    playCue(CUE.ui);
+    askConfirm('exit', event.currentTarget);
   });
-  root.querySelector('#game-exit').addEventListener('click', () => {
-    audio.playCue(CUE.ui);
-    askConfirm('exit');
-  });
-  root.querySelector('#game-test-sound').addEventListener('click', playTestSound);
-  root.querySelector('#home-test-sound').addEventListener('click', playTestSound);
 
   confirmCancel.addEventListener('click', () => {
-    audio.playCue(CUE.settingsClose);
+    playCue(CUE.settingsClose);
     closeDialog(confirmDialog);
   });
   confirmOk.addEventListener('click', () => {
     executeConfirm();
   });
   confirmDialog.addEventListener('close', () => {
+    const returnTo = confirmReturn;
     pendingConfirm = null;
+    confirmReturn = null;
+    if (returnTo?.dialog) {
+      openDialog(returnTo.dialog);
+      const focus = returnTo.focus;
+      if (focus?.isConnected) {
+        requestAnimationFrame(() => focus.focus({ preventScroll: true }));
+      }
+    }
     updateAmbient();
   });
-  for (const dialog of [gameSettings, homeSettings, confirmDialog]) {
+  for (const dialog of [gameSettings, homeSettings]) {
     dialog.addEventListener('close', updateAmbient);
   }
   root.querySelector('#result').addEventListener('close', updateAmbient);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) audio.setAmbientActive(false);
-    else updateAmbient();
+    if (!document.hidden) updateAmbient();
   });
-  window.addEventListener('pagehide', () => audio.setAmbientActive(false));
 
   function openDialog(dialog) {
     if (!dialog.open) dialog.showModal();
@@ -230,34 +281,57 @@ export function createApp(root) {
     updateAmbient();
   }
 
-  function askConfirm(kind) {
+  function createTrackedFlightLayer() {
+    const layer = createFlightLayer();
+    activeFlightLayers.add(layer);
+    return layer;
+  }
+
+  function discardFlightLayer(layer) {
+    activeFlightLayers.delete(layer);
+    removeFlightLayer(layer);
+  }
+
+  /** Drop every flight visual when its run/floor no longer exists. */
+  function cancelFlights() {
+    for (const layer of activeFlightLayers) {
+      const animations = layer.getAnimations?.({ subtree: true }) ?? [];
+      for (const animation of animations) animation.cancel();
+      removeFlightLayer(layer);
+    }
+    activeFlightLayers.clear();
+  }
+
+  function askConfirm(kind, trigger = null) {
     const copy = kind === 'restart' ? COPY.confirmRestart : COPY.confirmExit;
+    const returnDialog = gameSettings.open
+      ? gameSettings
+      : homeSettings.open
+        ? homeSettings
+        : null;
     pendingConfirm = kind;
+    confirmReturn = returnDialog ? { dialog: returnDialog, focus: trigger } : null;
     confirmTitle.textContent = copy.title;
     confirmText.textContent = copy.text;
     confirmOk.textContent = copy.ok;
+    if (returnDialog) closeDialog(returnDialog);
     openDialog(confirmDialog);
   }
 
   function executeConfirm() {
     const action = pendingConfirm;
     pendingConfirm = null;
+    confirmReturn = null;
     if (action === 'restart') {
-      audio.playCue(CUE.restartConfirm);
-      vibrate(CUE.restartConfirm, {
-        enabled: settings.haptics,
-        navigatorRef: navigator,
-      });
+      playCue(CUE.restartConfirm);
+      feedback.vibrate(CUE.restartConfirm);
       closeDialog(confirmDialog);
       closeDialog(gameSettings);
       if (gameScreen.hidden) startGame();
       else newRun({ focusBoard: true });
     } else if (action === 'exit') {
-      audio.playCue(CUE.exitHome);
-      vibrate(CUE.exitHome, {
-        enabled: settings.haptics,
-        navigatorRef: navigator,
-      });
+      playCue(CUE.exitHome);
+      feedback.vibrate(CUE.exitHome);
       closeDialog(confirmDialog);
       closeDialog(gameSettings);
       exitToHome();
@@ -271,13 +345,18 @@ export function createApp(root) {
     closeDialog(homeSettings);
     closeDialog(confirmDialog);
     resultView.close();
+    runEpoch += 1;
+    cancelFlights();
     animating = false;
+    pendingAutoUnlock = false;
     run = null;
     gameScreen.hidden = true;
     homeScreen.hidden = false;
     root.querySelector('#app').dataset.screen = 'home';
     updateAmbient();
-    root.querySelector('#home-start').focus({ preventScroll: true });
+    // Land focus on the screen, not on Start: the start screen must not paint
+    // a row focus ring on load or on return. Tab still enters at Start.
+    homeScreen.focus({ preventScroll: true });
   }
 
   function exitToHome() {
@@ -302,7 +381,10 @@ export function createApp(root) {
 
   function newRun({ focusBoard = false } = {}) {
     resultView.close();
+    runEpoch += 1;
+    cancelFlights();
     animating = false;
+    pendingAutoUnlock = false;
     run = createRun({
       cols: DEFAULT_COLUMNS,
       rows: measureRows(),
@@ -310,7 +392,7 @@ export function createApp(root) {
     });
 
     alarmTicks.clear();
-    audio.setAlarm(0);
+    feedback.setAlarm(0);
     board.update(run);
     hud.update(run);
     hud.say(COPY.intro);
@@ -355,70 +437,128 @@ export function createApp(root) {
     }
   }
 
-  function syncMusicStatus() {
+  function syncMusicStatus(state = feedback.getState()) {
     let text;
     if (!settings.music || !settings.sound) {
       text = COPY.musicStatus.off;
     } else {
-      const trackStatus = audio.getState().track.status;
-      if (trackStatus === 'ready') text = COPY.musicStatus.ready;
-      else if (trackStatus === 'loading' || trackStatus === 'idle') {
-        text = COPY.musicStatus.loading;
-      } else {
-        text = COPY.musicStatus.fallback;
+      switch (state.track.status) {
+        case 'ready':
+          text = COPY.musicStatus.ready;
+          break;
+        case 'idle':
+        case 'loading':
+          text = COPY.musicStatus.loading;
+          break;
+        case 'off':
+          text = COPY.musicStatus.off;
+          break;
+        default:
+          text = COPY.musicStatus.unavailable;
       }
     }
     setText(root, '#game-music-status', text);
     setText(root, '#home-music-status', text);
   }
 
+  function hapticsHintText() {
+    if (hapticsSupport.reason === 'ios') {
+      return COPY.hapticsUnavailable.ios;
+    }
+    if (hapticsSupport.reason === 'android-firefox') {
+      return COPY.hapticsUnavailable.androidFirefox;
+    }
+    return COPY.hapticsUnavailable.generic;
+  }
+
+  function syncHapticsSupport() {
+    const supported = hapticsSupport.supported;
+    const helper = supported ? '' : hapticsHintText();
+    for (const dialogId of ['game', 'home']) {
+      const hint = root.querySelector(`#${dialogId}-haptics-hint`);
+      if (hint) {
+        hint.hidden = supported;
+        hint.textContent = helper;
+      }
+    }
+    for (const button of settingButtons) {
+      if (button.dataset.setting !== 'haptics') continue;
+      const hint = button.closest('dialog')?.querySelector('.setting-hint');
+      if (!hint) continue;
+      if (supported) button.removeAttribute('aria-describedby');
+      else button.setAttribute('aria-describedby', hint.id);
+    }
+  }
+
   function syncSettingsUI() {
     for (const button of settingButtons) {
       const key = button.dataset.setting;
       if (!key) continue;
-      const on = Boolean(settings[key]);
-      button.disabled = false;
+      const unavailable = key === 'haptics' && !hapticsSupport.supported;
+      const on = !unavailable && Boolean(settings[key]);
+      button.disabled = unavailable;
+      if (unavailable) button.setAttribute('aria-disabled', 'true');
+      else button.removeAttribute('aria-disabled');
       button.setAttribute('aria-checked', String(on));
-      button.setAttribute('aria-label', `${COPY[key]}, ${on ? 'on' : 'off'}`);
+      const stateText = unavailable
+        ? COPY.hapticsUnavailable.short
+        : on
+          ? 'on'
+          : 'off';
+      button.setAttribute('aria-label', `${COPY[key]}, ${stateText}`);
     }
     for (const input of volumeInputs) {
       input.value = String(settings.volume);
+      input.style.setProperty('--_fill', `${settings.volume}%`);
       input.setAttribute('aria-label', COPY.volume);
       const output = root.querySelector(`#${input.id}-value`);
       if (output) output.textContent = String(settings.volume);
     }
     syncMusicStatus();
+    syncHapticsSupport();
   }
 
   function togglePlayerSetting(key) {
     if (!key) return;
-    audio.unlock();
+    if (key === 'haptics' && !hapticsSupport.supported) return;
+    feedback.unlock();
     const next = !settings[key];
     const turningOffSound = key === 'sound' && !next;
-    if (turningOffSound) audio.playCue(CUE.toggleOff);
-    settings = toggleSetting(settings, key);
-    saveSettings(settings);
+    if (turningOffSound) playCue(CUE.toggleOff);
+    settings = feedback.setEnabled(key, next);
     syncSettingsUI();
-    audio.applySettings(settings);
     if (!turningOffSound && settings.sound) {
-      audio.playCue(next ? CUE.toggleOn : CUE.toggleOff);
+      playCue(next ? CUE.toggleOn : CUE.toggleOff);
     }
     if (settings.haptics) {
-      vibrate(next ? CUE.toggleOn : CUE.toggleOff, {
-        enabled: true,
-        navigatorRef: navigator,
-      });
+      feedback.vibrate(next ? CUE.toggleOn : CUE.toggleOff);
     }
   }
 
   function uiClick() {
-    audio.unlock();
-    audio.playCue(CUE.ui);
+    feedback.unlock();
+    playCue(CUE.ui);
   }
 
-  function playTestSound() {
-    audio.unlock();
-    audio.testSound();
+  /** Retry once after the first gesture unlocks a not-yet-running context. */
+  function playCue(name, delay = 0) {
+    if (feedback.play(name, delay)) return true;
+    if (!feedback.getState().unlocked) {
+      feedback.unlock().then((ok) => {
+        if (ok) feedback.play(name, delay);
+      });
+    }
+    return false;
+  }
+
+  function playEvent(event) {
+    if (feedback.playEvent(event)) return true;
+    if (!feedback.getState().unlocked) {
+      feedback.unlock().then((ok) => {
+        if (ok) feedback.playEvent(event);
+      });
+    }
+    return false;
   }
 
   function updateAmbient() {
@@ -431,8 +571,8 @@ export function createApp(root) {
         !confirmDialog.open &&
         !resultView.isOpen(),
     );
-    audio.setAmbientActive(playing);
-    audio.setAlarm(run?.alarm ?? 0);
+    feedback.setAmbient(playing);
+    feedback.setAlarm(run?.alarm ?? 0);
   }
 
   function checkAlarmThresholds(event) {
@@ -446,20 +586,17 @@ export function createApp(root) {
     ]) {
       if (run.alarm < level || alarmTicks.has(level)) continue;
       alarmTicks.add(level);
-      audio.playCue(cue, 0.22);
-      vibrate(cue, { enabled: settings.haptics, navigatorRef: navigator });
+      playCue(cue, 0.22);
+      feedback.vibrate(cue);
     }
   }
 
   function eventFeedback(event) {
     if (!event) return;
-    audio.playCues(event);
-    vibrateForEvent(event, {
-      enabled: settings.haptics,
-      navigatorRef: navigator,
-    });
+    playEvent(event);
+    feedback.vibrateForEvent(event);
     if (event.type === EVENT.FLOOR_ADVANCE) {
-      audio.setAlarm(run.alarm);
+      feedback.setAlarm(run.alarm);
     }
   }
 
@@ -489,7 +626,7 @@ export function createApp(root) {
     run = outcome.run;
     board.update(run);
     hud.update(run);
-    audio.setAlarm(run.alarm);
+    feedback.setAlarm(run.alarm);
 
     if (outcome.event) {
       const message = messageFor(outcome.event);
@@ -504,16 +641,21 @@ export function createApp(root) {
     }
 
     if (outcome.event?.type === EVENT.FLOOR_ADVANCE) {
+      runEpoch += 1;
+      pendingAutoUnlock = false;
+      cancelFlights();
       board.focusIndex(currentFloor(run).entryIndex);
     }
 
     if (wasPlaying && run.phase !== PHASE.PLAYING) {
       resultView.show(run);
-      audio.playCue(CUE.resultOpen, run.phase === PHASE.WON ? 0.4 : 0.25);
+      playCue(CUE.resultOpen, run.phase === PHASE.WON ? 0.4 : 0.25);
       updateAmbient();
     } else {
       updateAmbient();
     }
+
+    autoUnlockIfNeeded();
   }
 
   function isKeyUse(cell) {
@@ -525,15 +667,37 @@ export function createApp(root) {
     );
   }
 
+  /**
+   * Apply the held key to a safe that is already visible. Runs after actions
+   * and after flights; waits for any running animation instead of stacking a
+   * second flight on top of it.
+   */
+  function autoUnlockIfNeeded() {
+    if (!run) return;
+    const index = pendingSafeUnlock(run);
+    if (index === null) {
+      pendingAutoUnlock = false;
+      return;
+    }
+    if (gameScreen.hidden || resultView.isOpen()) return;
+    if (animating) {
+      pendingAutoUnlock = true;
+      return;
+    }
+    pendingAutoUnlock = false;
+    animateKeyUse(index);
+  }
+
   function animateKeyUse(index) {
     const before = run;
+    const epoch = runEpoch;
     if (prefersReducedMotion()) {
       apply(openCell(before, index));
       return;
     }
 
     const slot = root.querySelector('#slot-key');
-    const target = gridMount.querySelector(`.cell[data-index="${index}"]`);
+    const target = gridMount.querySelector(`.ds-cell[data-index="${index}"]`);
     const from = slot?.getBoundingClientRect();
     const to = target?.getBoundingClientRect();
     if (!from || !to || from.width === 0 || to.width === 0) {
@@ -541,19 +705,18 @@ export function createApp(root) {
       return;
     }
 
-    audio.playCue(CUE.keyFlight);
-    vibrate(CUE.keyFlight, {
-      enabled: settings.haptics,
-      navigatorRef: navigator,
-    });
+    playCue(CUE.keyFlight);
+    feedback.vibrate(CUE.keyFlight);
     animating = true;
-    const layer = createFlightLayer();
+    const layer = createTrackedFlightLayer();
     flyIcon(layer, 'key', from, to).then(() => {
-      removeFlightLayer(layer);
+      discardFlightLayer(layer);
+      if (epoch !== runEpoch) return;
       animating = false;
       if (run === before && !gameScreen.hidden) {
         apply(openCell(before, index));
       }
+      if (pendingAutoUnlock) autoUnlockIfNeeded();
     });
   }
 
@@ -605,10 +768,11 @@ export function createApp(root) {
 
     animating = true;
     apply(outcome);
+    const flightEpoch = runEpoch;
     if (objectFlight) hud.holdSlot('objectPlan', true);
     if (enemyFlight) hud.holdSlot('enemyPlan', true);
 
-    const layer = createFlightLayer();
+    const layer = createTrackedFlightLayer();
     const flights = [];
 
     const schedule = (target, start, name, slot, delay) => {
@@ -616,27 +780,22 @@ export function createApp(root) {
         hud.holdSlot(slot, false);
         return;
       }
-      const cell = gridMount.querySelector(`.cell[data-index="${target.index}"]`);
+      const cell = gridMount.querySelector(`.ds-cell[data-index="${target.index}"]`);
       const targetRect = cell?.getBoundingClientRect();
       if (!targetRect || targetRect.width === 0) {
         hud.holdSlot(slot, false);
         return;
       }
       const cover = addFlightCover(layer, targetRect);
-      audio.playCue(CUE.planFlight, delay / 1000);
-      vibrate(CUE.planFlight, {
-        enabled: settings.haptics,
-        navigatorRef: navigator,
-      });
+      playCue(CUE.planFlight, delay / 1000);
+      feedback.vibrate(CUE.planFlight);
       flights.push(
         flyIcon(layer, name, start, targetRect, { delay }).then(() => {
           cover.remove();
           hud.holdSlot(slot, false);
-          audio.playCue(CUE.planApply);
-          vibrate(CUE.planApply, {
-            enabled: settings.haptics,
-            navigatorRef: navigator,
-          });
+          if (flightEpoch !== runEpoch) return;
+          playCue(CUE.planApply);
+          feedback.vibrate(CUE.planApply);
         }),
       );
     };
@@ -653,14 +812,16 @@ export function createApp(root) {
     Promise.all(flights).then(() => {
       if (objectFlight) hud.holdSlot('objectPlan', false);
       if (enemyFlight) hud.holdSlot('enemyPlan', false);
-      removeFlightLayer(layer);
+      discardFlightLayer(layer);
+      if (flightEpoch !== runEpoch) return;
       animating = false;
+      if (pendingAutoUnlock) autoUnlockIfNeeded();
     });
   }
 
   function handleTap(index) {
     if (!run || animating) return;
-    audio.unlock();
+    feedback.unlock();
     const cell = currentFloor(run).cells[index];
     if (!cell) return;
 
@@ -682,11 +843,8 @@ export function createApp(root) {
     }
 
     if (cell.type === CELL.ENTRY) {
-      audio.playCue(CUE.entry);
-      vibrate(CUE.entry, {
-        enabled: settings.haptics,
-        navigatorRef: navigator,
-      });
+      playCue(CUE.entry);
+      feedback.vibrate(CUE.entry);
       hud.say(COPY.cellDescription(cell, run));
       return;
     }
@@ -709,13 +867,13 @@ export function createApp(root) {
 
   function handleMark(index) {
     if (!run || animating) return;
-    audio.unlock();
+    feedback.unlock();
     apply(markCell(run, index));
   }
 
   function handleClear(index) {
     if (!run || animating) return;
-    audio.unlock();
+    feedback.unlock();
     apply(clearMark(run, index));
   }
 
@@ -725,6 +883,8 @@ export function createApp(root) {
     newRun,
     getRun: () => run,
     getSettings: () => ({ ...settings }),
-    getAudioState: () => audio.getState(),
+    getFeedbackState: () => feedback.getState(),
+    getAudioState: () => feedback.getState(),
+    getAnaState: () => anaLoader.getState(),
   };
 }

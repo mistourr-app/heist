@@ -1,7 +1,7 @@
 import { PHASE } from '../engine/constants.js';
 import { COPY } from './copy.js';
 
-/** Native dialog result sheet with a single New action. */
+/** Native dialog result sheet with View board + New heist actions. */
 export function createResultView(root, { onNew, onView } = {}) {
   const dialog = root.querySelector('#result');
   const kicker = root.querySelector('#result-kicker');
@@ -10,10 +10,23 @@ export function createResultView(root, { onNew, onView } = {}) {
   const reason = root.querySelector('#result-reason');
   const viewButton = root.querySelector('#result-view');
   const newButton = root.querySelector('#result-new');
+  const statLabels = {
+    artifacts: root.querySelector('#result-artifacts-label'),
+    alarm: root.querySelector('#result-alarm-label'),
+    floor: root.querySelector('#result-floor-label'),
+  };
+  const statValues = {
+    artifacts: root.querySelector('#result-artifacts-value'),
+    alarm: root.querySelector('#result-alarm-value'),
+    floor: root.querySelector('#result-floor-value'),
+  };
 
   viewButton.textContent = COPY.viewBoard;
   newButton.textContent = COPY.newHeist;
   newButton.setAttribute('aria-label', COPY.newHeistLabel);
+  for (const key of Object.keys(statLabels)) {
+    statLabels[key].textContent = COPY.resultStats[key];
+  }
   viewButton.addEventListener('click', () => {
     close();
     onView?.();
@@ -31,7 +44,10 @@ export function createResultView(root, { onNew, onView } = {}) {
     text.textContent = copy.text;
     reason.textContent = copy.reason ?? '';
     reason.hidden = !copy.reason;
-    viewButton.hidden = run.phase !== PHASE.LOST;
+
+    statValues.artifacts.textContent = `${run.artifacts}/${run.artifactTarget}`;
+    statValues.alarm.textContent = `${run.alarm}/${run.alarmMax}`;
+    statValues.floor.textContent = `${run.floorIndex + 1}/${run.floors.length}`;
 
     if (isOpen()) return;
     if (typeof dialog.showModal === 'function') {

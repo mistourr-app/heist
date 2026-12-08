@@ -41,6 +41,22 @@ export function status(run) {
   };
 }
 
+/**
+ * Index of the current-floor safe that the held key must open without a tap.
+ * Only an already-revealed, untapped safe qualifies: a marked-but-hidden safe
+ * still waits for the player's tap.
+ */
+export function pendingSafeUnlock(run) {
+  if (!run || run.phase !== PHASE.PLAYING) return null;
+  if (!run.inventory.key) return null;
+  const floor = currentFloor(run);
+  const index = floor.safeIndex;
+  const cell = floor.cells[index];
+  if (!cell || cell.type !== CELL.SAFE) return null;
+  if (!cell.revealed || cell.taken) return null;
+  return index;
+}
+
 /** True only when an already-open cell would perform an action on tap. */
 export function actionableFor(run, index) {
   if (run.phase !== PHASE.PLAYING) return false;

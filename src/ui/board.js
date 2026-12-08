@@ -76,7 +76,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
   }
 
   function indexFromEvent(event) {
-    const button = event.target?.closest?.('.cell');
+    const button = event.target?.closest?.('.ds-cell');
     if (!button || !mount.contains(button)) return -1;
     const index = Number(button.dataset.index);
     return Number.isInteger(index) ? index : -1;
@@ -103,17 +103,17 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     for (let index = 0; index < next.cells.length; index += 1) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'cell ds-cell is-hidden';
+      button.className = 'ds-cell is-hidden';
       button.dataset.index = String(index);
       button.dataset.icon = '';
       button.tabIndex = index === 0 ? 0 : -1;
 
       const value = document.createElement('span');
-      value.className = 'cell__value';
+      value.className = 'ds-cell__value';
       value.hidden = true;
 
       const corner = document.createElement('span');
-      corner.className = 'cell__corner ds-cell__corner';
+      corner.className = 'ds-cell__corner cell-badge';
       corner.hidden = true;
 
       button.append(value, corner);
@@ -122,8 +122,9 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     }
 
     mount.replaceChildren(fragment);
-    mount.style.setProperty('--cols', String(next.cols));
-    mount.style.setProperty('--rows', String(next.rows));
+    mount.style.setProperty('--ds-grid-cols', String(next.cols));
+    mount.style.setProperty('--ds-grid-rows', String(next.rows));
+    mount.dataset.dsCols = String(next.cols);
     mount.dataset.cols = String(next.cols);
     mount.dataset.rows = String(next.rows);
   }
@@ -133,7 +134,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     value.replaceChildren();
     button.dataset.icon = name ?? '';
     if (name) {
-      const icon = createIcon(name, 'cell__icon');
+      const icon = createIcon(name, 'ds-cell__icon');
       if (icon) value.appendChild(icon);
     }
   }
@@ -145,9 +146,9 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     const value = button.children[0];
     const corner = button.children[1];
 
-    button.className = open ? 'cell ds-cell is-open' : 'cell ds-cell is-hidden';
+    button.className = open ? 'ds-cell is-open' : 'ds-cell is-hidden';
     button.classList.toggle('is-marked', cell.marked);
-    value.className = 'cell__value';
+    value.className = 'ds-cell__value';
     corner.textContent = '';
     corner.hidden = true;
 
@@ -157,7 +158,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
         setIcon(button, value, null);
         value.textContent = String(cell.adjacent);
         value.hidden = false;
-        button.classList.add('is-empty');
+        button.classList.add('is-empty', 'is-revealed');
         button.classList.toggle('is-zero', cell.adjacent === 0);
         button.classList.toggle('is-heavy', cell.adjacent >= 3);
       } else {
@@ -196,7 +197,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
       mount.dataset.layout = 'fill';
       mount.style.width = '';
       mount.style.height = '';
-      mount.style.removeProperty('--cell-size');
+      mount.style.removeProperty('--ds-cell-size');
       return;
     }
 
@@ -214,7 +215,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     mount.style.height = `${
       GRID_BORDER * 2 + floor.rows * cell + (floor.rows - 1) * GRID_GAP
     }px`;
-    mount.style.setProperty('--cell-size', `${cell}px`);
+    mount.style.setProperty('--ds-cell-size', `${cell}px`);
   }
 
   function update(next) {
@@ -228,8 +229,11 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
       build({ cols: floor.cols, rows: floor.rows, cells: floor.cells });
     }
 
-    mount.style.setProperty('--cols', String(floor.cols));
-    mount.style.setProperty('--rows', String(floor.rows));
+    mount.style.setProperty('--ds-grid-cols', String(floor.cols));
+    mount.style.setProperty('--ds-grid-rows', String(floor.rows));
+    mount.dataset.dsCols = String(floor.cols);
+    mount.dataset.cols = String(floor.cols);
+    mount.dataset.rows = String(floor.rows);
     mount.dataset.floor = String(run.floorIndex + 1);
     mount.dataset.phase = run.phase;
     syncSize();
@@ -379,6 +383,17 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
   window.addEventListener('blur', onWindowBlur);
   window.addEventListener('resize', syncSize);
 
+  // The notice can wrap to another line, which changes the field height.
+  // Keep the pixel-sized grid in sync with the space it actually has.
+  let resizeObserver = null;
+  if (typeof ResizeObserver === 'function') {
+    const field = mount.parentElement;
+    if (field) {
+      resizeObserver = new ResizeObserver(syncSize);
+      resizeObserver.observe(field);
+    }
+  }
+
   return {
     update,
     focusIndex(index) {
@@ -386,6 +401,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     },
     destroy() {
       cancelPress();
+      resizeObserver?.disconnect();
       if (suppressTimer !== null) clearTimeout(suppressTimer);
       mount.removeEventListener('pointerdown', onPointerDown);
       mount.removeEventListener('click', onClick);

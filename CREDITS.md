@@ -8,7 +8,7 @@
 - Source: <https://mobygratis.com/tracks/ana>
 - License: custom **non-commercial**, **revocable**; **not CC0**. No commercial use.
 - Modification: none; artist metadata stripped only.
-- Playback: `<audio loop>` + gain fades; runtime cache `casing-audio-v1`, **no precache**; procedural fallback.
+- Playback: `<audio loop>` + gain fades; runtime cache `casing-audio-v1`, **no precache**; silence if unavailable, no procedural fallback.
 - Visible credit: Settings footer.
 - Owner approved: 2026-12-04.
 - Full ledger, verification note и removal plan: [`docs/10-credits.md`](docs/10-credits.md).

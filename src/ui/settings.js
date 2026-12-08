@@ -40,6 +40,21 @@ export function normalizeSettings(value) {
   };
 }
 
+/**
+ * Quiet Grid feedback storage adapter. The core never sees the Casing key or
+ * schema; it only calls load()/save(settings).
+ */
+export function createSettingsStorage(storage = defaultStorage()) {
+  return {
+    load() {
+      return loadSettings(storage);
+    },
+    save(settings) {
+      saveSettings(settings, storage);
+    },
+  };
+}
+
 export function loadSettings(storage = defaultStorage()) {
   if (!storage) return { ...DEFAULT_SETTINGS };
   try {
