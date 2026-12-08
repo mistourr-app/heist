@@ -34,7 +34,6 @@ export const COPY = Object.freeze({
   start: 'Play',
   settings: 'Settings',
   howToPlay: 'How to play',
-  credits: 'Credits',
 
   floorLabel: 'Floor',
   floorValue: (floor, total) => `${floor}/${total}`,
