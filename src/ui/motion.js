@@ -6,6 +6,9 @@
 import { createIcon } from './icons.js';
 
 export function prefersReducedMotion() {
+  const preference = document.documentElement.dataset.motion;
+  if (preference === 'reduced') return true;
+  if (preference === 'full') return false;
   return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 }
 

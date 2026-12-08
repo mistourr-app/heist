@@ -1,11 +1,11 @@
-# Casing
+# A Quiet Heist
 
-Static production build of Casing, a three-floor heist puzzle.
+A quiet heist. Floors, keys and a safe, taken in order.
 
 - Play: https://mistourr-app.github.io/casing/
 - Version: 0.1.0
-- Build: c00c67c084
-- Design system: Quiet Grid 0.4.5
+- Build: 4a4c0d805e
+- Design system: Quiet Grid 0.4.6
 
 This repository contains the deploy artifact only. The game runs fully in the browser and works offline after the first load.
 

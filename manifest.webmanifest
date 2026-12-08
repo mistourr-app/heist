@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Casing",
-  "short_name": "Casing",
-  "description": "A three-floor heist. Find keys and plans, crack three safes and escape before the alarm hits 100.",
+  "name": "A Quiet Heist",
+  "short_name": "HEIST",
+  "description": "A quiet heist. Floors, keys and a safe, taken in order. Offline, no accounts, no noise.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

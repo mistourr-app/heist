@@ -1,4 +1,9 @@
-import { BRAND } from '../engine/brand.js';
+import {
+  HOME_DESCRIPTION,
+  HOME_KICKER,
+  HOME_TAGLINE,
+  HOME_WORDMARK,
+} from '../engine/brand.js';
 import { CELL, DEFAULT_COLUMNS, EVENT, PHASE } from '../engine/constants.js';
 import {
   clearMark,
@@ -55,12 +60,37 @@ function setText(root, selector, text) {
   if (element) element.textContent = text;
 }
 
+function mergeFeedbackSettings(base, next) {
+  return {
+    ...base,
+    sound: next.sound,
+    ambient: next.music,
+    haptics: next.haptics,
+    volume: next.volume,
+  };
+}
+
+function prefersDark() {
+  return Boolean(globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches);
+}
+
+function prefersReducedMotionMedia() {
+  return Boolean(
+    globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  );
+}
+
 export function createApp(root) {
   const homeScreen = root.querySelector('#home-screen');
   const gameScreen = root.querySelector('#game-screen');
   const gridMount = root.querySelector('#grid');
-  const gameSettings = root.querySelector('#game-settings');
-  const homeSettings = root.querySelector('#home-settings');
+  const settingsDialog = root.querySelector('#settings');
+  const howDialog = root.querySelector('#how-to-play');
+  const pauseDialog = root.querySelector('#pause');
+  const pauseMeta = root.querySelector('#pause-meta');
+  const pauseResume = root.querySelector('#pause-resume');
+  const pauseHome = root.querySelector('#pause-home');
+  const pauseRestart = root.querySelector('#pause-restart');
   const confirmDialog = root.querySelector('#confirm');
   const confirmTitle = root.querySelector('#confirm-title');
   const confirmText = root.querySelector('#confirm-text');
@@ -72,6 +102,9 @@ export function createApp(root) {
   let confirmReturn = null;
   let animating = false;
   let pendingAutoUnlock = false;
+  let paused = false;
+  let pauseReturnFocus = null;
+  let sheetReturnToPause = false;
   /** Invalidates in-flight animations when the run or floor changes. */
   let runEpoch = 0;
   const activeFlightLayers = new Set();
@@ -79,16 +112,22 @@ export function createApp(root) {
   let fieldFlashTimer = null;
   const alarmTicks = new Set();
   let settings = loadSettings();
-  const settingButtons = [...root.querySelectorAll('button[data-setting]')];
+  const settingsStorage = createSettingsStorage();
+  const settingButtons = [
+    ...root.querySelectorAll('button[data-setting][role="switch"]'),
+  ];
+  const segmentedButtons = [
+    ...root.querySelectorAll('button.ds-segmented__button[data-setting]'),
+  ];
   const volumeInputs = [...root.querySelectorAll('input[data-setting="volume"]')];
   let hapticsSupport = { supported: true, reason: 'api' };
 
   const anaLoader = createAnaLoader();
   const feedback = createFeedback({
     cueKit: casingCueKit,
-    storage: createSettingsStorage(),
+    storage: settingsStorage,
     sound: settings.sound,
-    music: settings.music,
+    music: settings.ambient,
     haptics: settings.haptics,
     volume: settings.volume,
     track: {
@@ -103,17 +142,17 @@ export function createApp(root) {
       loader: anaLoader,
     },
     onStatus: (state) => {
-      settings = state.settings;
+      settings = mergeFeedbackSettings(settings, state.settings);
       hapticsSupport = state.haptics;
       syncMusicStatus(state);
       syncHapticsSupport();
     },
     onChange: (next) => {
-      settings = next;
+      settings = mergeFeedbackSettings(settings, next);
       syncSettingsUI();
     },
   });
-  settings = feedback.getSettings();
+  settings = mergeFeedbackSettings(settings, feedback.getSettings());
   hapticsSupport = feedback.getState().haptics;
 
   root.addEventListener('pointerdown', () => feedback.unlock(), { passive: true });
@@ -131,15 +170,14 @@ export function createApp(root) {
     },
   });
   const hud = createHud(root, {
-    onSettings: () => {
-      if (!animating) {
-        feedback.unlock();
-        playCue(CUE.settingsOpen);
-        openDialog(gameSettings);
-      }
+    onPause: () => {
+      if (animating) return;
+      feedback.unlock();
+      playCue(CUE.ui);
+      openPause({ focus: true });
     },
     onSlot: (slot) => {
-      if (!run || animating) return;
+      if (!run || animating || paused) return;
       feedback.unlock();
       playCue(CUE.ui);
       hud.say(COPY.slotDescription(slot, run));
@@ -153,38 +191,83 @@ export function createApp(root) {
     onClear: handleClear,
   });
 
-  document.title = BRAND;
+  document.title = 'A Quiet Heist';
+  document
+    .querySelector('meta[name="description"]')
+    ?.setAttribute('content', HOME_DESCRIPTION);
 
-  setText(root, '#home-brand', BRAND);
+  setText(root, '#home-kicker', HOME_KICKER);
+  setText(root, '#home-tagline', HOME_TAGLINE);
+  setText(root, '#home-brand', HOME_WORDMARK);
   setText(root, '#home-start-label', COPY.start);
-  setText(root, '#home-settings-open-label', COPY.settings);
-  setText(root, '#game-settings-title', COPY.settingsTitle);
-  setText(root, '#home-settings-title', COPY.settingsTitle);
-  setText(root, '#game-settings-done', COPY.close);
-  setText(root, '#home-settings-done', COPY.close);
-  for (const selector of ['#game-settings-close', '#home-settings-close', '#confirm-close']) {
+  setText(root, '#home-settings-open', COPY.settings);
+  setText(root, '#home-how-open', COPY.howToPlay);
+  setText(root, '#settings-title', COPY.settingsTitle);
+  setText(root, '#settings-done', COPY.close);
+  setText(root, '#how-title', COPY.howToPlayTitle);
+  setText(root, '#how-intro', COPY.howToPlayIntro);
+  setText(root, '#how-done', COPY.close);
+  for (const selector of ['#settings-close', '#how-close', '#confirm-close']) {
     root.querySelector(selector)?.setAttribute('aria-label', COPY.close);
   }
-  setText(root, '#game-sound', COPY.sound);
-  setText(root, '#game-music', COPY.music);
-  setText(root, '#game-haptics', COPY.haptics);
-  setText(root, '#home-sound', COPY.sound);
-  setText(root, '#home-music', COPY.music);
-  setText(root, '#home-haptics', COPY.haptics);
-  setText(root, '#game-volume-label', COPY.volume);
-  setText(root, '#home-volume-label', COPY.volume);
-  setText(root, '#game-music-credit', COPY.musicCredit);
-  setText(root, '#home-music-credit', COPY.musicCredit);
-  setText(root, '#game-restart', COPY.restart);
-  setText(root, '#game-exit', COPY.exit);
+
+  setText(root, '#setting-theme-label', COPY.theme);
+  setText(root, '#setting-theme-helper', COPY.themeHelper);
+  setText(root, '#setting-motion-label', COPY.reduceMotion);
+  setText(root, '#setting-motion-helper', COPY.motionHelper);
+  setText(root, '#setting-sound', COPY.sound);
+  setText(root, '#setting-ambient', COPY.ambient);
+  setText(root, '#setting-haptics', COPY.haptics);
+  setText(root, '#setting-volume-label', COPY.volume);
+  setText(root, '#settings-music-credit', COPY.musicCredit);
+
+  const segmentedLabels = {
+    theme: {
+      system: COPY.themeSystem,
+      light: COPY.themeLight,
+      dark: COPY.themeDark,
+    },
+    reduceMotion: {
+      system: COPY.motionSystem,
+      on: COPY.motionOn,
+      off: COPY.motionOff,
+    },
+  };
+  for (const button of segmentedButtons) {
+    const key = button.dataset.setting;
+    const value = button.dataset.value;
+    button.textContent = segmentedLabels[key]?.[value] ?? value;
+  }
+
+  const howSteps = root.querySelector('#how-steps');
+  if (howSteps) {
+    howSteps.replaceChildren(
+      ...COPY.howToPlaySteps.map((step) => {
+        const item = document.createElement('li');
+        item.textContent = step;
+        return item;
+      }),
+    );
+  }
+
+  setText(root, '#pause-title', COPY.paused);
+  setText(root, '#pause-body', COPY.pauseBody);
+  setText(root, '#pause-resume', COPY.resume);
+  setText(root, '#pause-home', COPY.home);
+  setText(root, '#pause-restart', COPY.restart);
+  setText(root, '#pause-settings', COPY.settings);
+  setText(root, '#pause-how', COPY.howToPlay);
+  root.querySelector('#game-pause')?.setAttribute('aria-label', COPY.pause);
   setText(root, '#confirm-cancel', COPY.cancel);
-  setText(root, '#footer-no-account', COPY.footerNoAccount);
-  setText(root, '#footer-offline', COPY.footerOffline);
-  setText(root, '#footer-saved', COPY.footerSaved);
 
   for (const button of settingButtons) {
     button.addEventListener('click', () => {
       togglePlayerSetting(button.dataset.setting);
+    });
+  }
+  for (const button of segmentedButtons) {
+    button.addEventListener('click', () => {
+      setSegmentedSetting(button.dataset.setting, button.dataset.value);
     });
   }
   for (const input of volumeInputs) {
@@ -197,14 +280,18 @@ export function createApp(root) {
     });
   }
   syncSettingsUI();
+  applyTheme();
 
-  const buildMeta = root
-    .querySelector('meta[name="app-build"]')
-    ?.getAttribute('content');
-  const build = buildMeta && !buildMeta.startsWith('__') ? buildMeta : 'dev';
-  setText(root, '#footer-version', COPY.footerVersion(build));
-  setText(root, '#game-footer-version', COPY.footerVersion(build));
-  setText(root, '#home-version', COPY.homeVersion(build));
+  const darkMedia = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+  const motionMedia = globalThis.matchMedia?.(
+    '(prefers-reduced-motion: reduce)',
+  );
+  darkMedia?.addEventListener?.('change', () => {
+    if (settings.theme === 'system') applyTheme();
+  });
+  motionMedia?.addEventListener?.('change', () => {
+    if (settings.reduceMotion === 'system') applyTheme();
+  });
 
   root.querySelector('#home-start').addEventListener('click', () => {
     feedback.unlock().then(() => {
@@ -214,33 +301,46 @@ export function createApp(root) {
     });
   });
   root.querySelector('#home-settings-open').addEventListener('click', () => {
-    feedback.unlock();
-    playCue(CUE.settingsOpen);
-    openDialog(homeSettings);
+    openSettings({ fromPause: false });
   });
-  for (const [selector, dialog] of [
-    ['#home-settings-close', homeSettings],
-    ['#home-settings-done', homeSettings],
-    ['#game-settings-close', gameSettings],
-    ['#game-settings-done', gameSettings],
-  ]) {
+  root.querySelector('#home-how-open').addEventListener('click', () => {
+    openHowTo({ fromPause: false });
+  });
+  for (const selector of ['#settings-close', '#settings-done']) {
     root.querySelector(selector).addEventListener('click', () => {
       playCue(CUE.settingsClose);
-      closeDialog(dialog);
+      closeDialog(settingsDialog);
+    });
+  }
+  for (const selector of ['#how-close', '#how-done']) {
+    root.querySelector(selector).addEventListener('click', () => {
+      playCue(CUE.settingsClose);
+      closeDialog(howDialog);
     });
   }
   root.querySelector('#confirm-close').addEventListener('click', () => {
     playCue(CUE.settingsClose);
     closeDialog(confirmDialog);
   });
-  root.querySelector('#game-restart').addEventListener('click', (event) => {
+  pauseResume.addEventListener('click', resumeGame);
+  pauseHome.addEventListener('click', () => {
+    playCue(CUE.exitHome);
+    goHomeFromPause();
+  });
+  pauseRestart.addEventListener('click', (event) => {
     playCue(CUE.restartOpen);
     feedback.vibrate(CUE.restartOpen);
-    askConfirm('restart', event.currentTarget);
+    askConfirm('restart', event.currentTarget, { fromPause: true });
   });
-  root.querySelector('#game-exit').addEventListener('click', (event) => {
-    playCue(CUE.ui);
-    askConfirm('exit', event.currentTarget);
+  root.querySelector('#pause-settings').addEventListener('click', () => {
+    openSettings({ fromPause: true });
+  });
+  root.querySelector('#pause-how').addEventListener('click', () => {
+    openHowTo({ fromPause: true });
+  });
+  pauseDialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    resumeGame();
   });
 
   confirmCancel.addEventListener('click', () => {
@@ -254,7 +354,9 @@ export function createApp(root) {
     const returnTo = confirmReturn;
     pendingConfirm = null;
     confirmReturn = null;
-    if (returnTo?.dialog) {
+    if (returnTo?.pause) {
+      if (paused) openPause({ focus: true });
+    } else if (returnTo?.dialog) {
       openDialog(returnTo.dialog);
       const focus = returnTo.focus;
       if (focus?.isConnected) {
@@ -263,9 +365,9 @@ export function createApp(root) {
     }
     updateAmbient();
   });
-  for (const dialog of [gameSettings, homeSettings]) {
-    dialog.addEventListener('close', updateAmbient);
-  }
+  settingsDialog.addEventListener('close', handleSheetClosed);
+  howDialog.addEventListener('close', handleSheetClosed);
+  pauseDialog.addEventListener('close', updateAmbient);
   root.querySelector('#result').addEventListener('close', updateAmbient);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) updateAmbient();
@@ -302,18 +404,24 @@ export function createApp(root) {
     activeFlightLayers.clear();
   }
 
-  function askConfirm(kind, trigger = null) {
+  function askConfirm(kind, trigger = null, { fromPause = false } = {}) {
     const copy = kind === 'restart' ? COPY.confirmRestart : COPY.confirmExit;
-    const returnDialog = gameSettings.open
-      ? gameSettings
-      : homeSettings.open
-        ? homeSettings
+    const returnDialog = settingsDialog.open
+      ? settingsDialog
+      : howDialog.open
+        ? howDialog
         : null;
     pendingConfirm = kind;
-    confirmReturn = returnDialog ? { dialog: returnDialog, focus: trigger } : null;
+    confirmReturn =
+      fromPause && paused
+        ? { pause: true }
+        : returnDialog
+          ? { dialog: returnDialog, focus: trigger }
+          : null;
     confirmTitle.textContent = copy.title;
     confirmText.textContent = copy.text;
     confirmOk.textContent = copy.ok;
+    if (pauseDialog.open) closeDialog(pauseDialog);
     if (returnDialog) closeDialog(returnDialog);
     openDialog(confirmDialog);
   }
@@ -325,15 +433,25 @@ export function createApp(root) {
     if (action === 'restart') {
       playCue(CUE.restartConfirm);
       feedback.vibrate(CUE.restartConfirm);
+      paused = false;
+      pauseReturnFocus = null;
+      sheetReturnToPause = false;
       closeDialog(confirmDialog);
-      closeDialog(gameSettings);
+      closeDialog(settingsDialog);
+      closeDialog(howDialog);
+      closeDialog(pauseDialog);
       if (gameScreen.hidden) startGame();
       else newRun({ focusBoard: true });
+      updateAmbient();
     } else if (action === 'exit') {
       playCue(CUE.exitHome);
       feedback.vibrate(CUE.exitHome);
+      paused = false;
+      pauseReturnFocus = null;
       closeDialog(confirmDialog);
-      closeDialog(gameSettings);
+      closeDialog(settingsDialog);
+      closeDialog(howDialog);
+      closeDialog(pauseDialog);
       exitToHome();
     } else {
       closeDialog(confirmDialog);
@@ -341,8 +459,12 @@ export function createApp(root) {
   }
 
   function showHome() {
-    closeDialog(gameSettings);
-    closeDialog(homeSettings);
+    paused = false;
+    pauseReturnFocus = null;
+    sheetReturnToPause = false;
+    closeDialog(pauseDialog);
+    closeDialog(settingsDialog);
+    closeDialog(howDialog);
     closeDialog(confirmDialog);
     resultView.close();
     runEpoch += 1;
@@ -367,6 +489,8 @@ export function createApp(root) {
     homeScreen.hidden = true;
     gameScreen.hidden = false;
     root.querySelector('#app').dataset.screen = 'game';
+    paused = false;
+    pauseReturnFocus = null;
     newRun({ focusBoard: true });
   }
 
@@ -381,6 +505,10 @@ export function createApp(root) {
 
   function newRun({ focusBoard = false } = {}) {
     resultView.close();
+    paused = false;
+    pauseReturnFocus = null;
+    sheetReturnToPause = false;
+    if (pauseDialog.open) pauseDialog.close();
     runEpoch += 1;
     cancelFlights();
     animating = false;
@@ -439,7 +567,7 @@ export function createApp(root) {
 
   function syncMusicStatus(state = feedback.getState()) {
     let text;
-    if (!settings.music || !settings.sound) {
+    if (!settings.ambient || !settings.sound) {
       text = COPY.musicStatus.off;
     } else {
       switch (state.track.status) {
@@ -457,8 +585,7 @@ export function createApp(root) {
           text = COPY.musicStatus.unavailable;
       }
     }
-    setText(root, '#game-music-status', text);
-    setText(root, '#home-music-status', text);
+    setText(root, '#settings-music-status', text);
   }
 
   function hapticsHintText() {
@@ -473,20 +600,15 @@ export function createApp(root) {
 
   function syncHapticsSupport() {
     const supported = hapticsSupport.supported;
-    const helper = supported ? '' : hapticsHintText();
-    for (const dialogId of ['game', 'home']) {
-      const hint = root.querySelector(`#${dialogId}-haptics-hint`);
-      if (hint) {
-        hint.hidden = supported;
-        hint.textContent = helper;
-      }
+    const hint = root.querySelector('#settings-haptics-hint');
+    if (hint) {
+      hint.hidden = supported;
+      hint.textContent = supported ? '' : hapticsHintText();
     }
     for (const button of settingButtons) {
       if (button.dataset.setting !== 'haptics') continue;
-      const hint = button.closest('dialog')?.querySelector('.setting-hint');
-      if (!hint) continue;
       if (supported) button.removeAttribute('aria-describedby');
-      else button.setAttribute('aria-describedby', hint.id);
+      else if (hint) button.setAttribute('aria-describedby', hint.id);
     }
   }
 
@@ -507,6 +629,11 @@ export function createApp(root) {
           : 'off';
       button.setAttribute('aria-label', `${COPY[key]}, ${stateText}`);
     }
+    for (const button of segmentedButtons) {
+      const key = button.dataset.setting;
+      const selected = settings[key] === button.dataset.value;
+      button.setAttribute('aria-pressed', String(selected));
+    }
     for (const input of volumeInputs) {
       input.value = String(settings.volume);
       input.style.setProperty('--_fill', `${settings.volume}%`);
@@ -525,7 +652,8 @@ export function createApp(root) {
     const next = !settings[key];
     const turningOffSound = key === 'sound' && !next;
     if (turningOffSound) playCue(CUE.toggleOff);
-    settings = feedback.setEnabled(key, next);
+    const nextSettings = feedback.setEnabled(key, next);
+    settings = mergeFeedbackSettings(settings, nextSettings);
     syncSettingsUI();
     if (!turningOffSound && settings.sound) {
       playCue(next ? CUE.toggleOn : CUE.toggleOff);
@@ -533,6 +661,116 @@ export function createApp(root) {
     if (settings.haptics) {
       feedback.vibrate(next ? CUE.toggleOn : CUE.toggleOff);
     }
+  }
+
+  function setSegmentedSetting(key, value) {
+    if (!key || !value) return;
+    feedback.unlock();
+    if (key === 'theme') {
+      if (settings.theme === value) return;
+      settings = { ...settings, theme: value };
+      settingsStorage.save(settings);
+      applyTheme();
+    } else if (key === 'reduceMotion') {
+      if (settings.reduceMotion === value) return;
+      settings = { ...settings, reduceMotion: value };
+      settingsStorage.save(settings);
+      applyTheme();
+    } else {
+      return;
+    }
+    playCue(CUE.ui);
+    syncSettingsUI();
+  }
+
+  function applyTheme() {
+    const theme =
+      settings.theme === 'dark'
+        ? 'dark'
+        : settings.theme === 'light'
+          ? 'light'
+          : prefersDark()
+            ? 'dark'
+            : 'light';
+    const html = document.documentElement;
+    html.dataset.theme = theme;
+    html.dataset.dsTheme = theme === 'dark' ? 'casing-dark' : 'casing';
+    html.style.colorScheme = theme;
+
+    const themeColor = theme === 'dark' ? '#1c1b18' : '#f3efe4';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', themeColor);
+    });
+
+    const reduced =
+      settings.reduceMotion === 'on' ||
+      (settings.reduceMotion !== 'off' && prefersReducedMotionMedia());
+    html.dataset.motion = reduced ? 'reduced' : 'full';
+  }
+
+  function openPause({ focus = true } = {}) {
+    if (pauseDialog.open) return;
+    if (!run || run.phase !== PHASE.PLAYING || gameScreen.hidden) return;
+    paused = true;
+    if (pauseReturnFocus === null) {
+      pauseReturnFocus =
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement !== document.body
+          ? document.activeElement
+          : null;
+    }
+    pauseMeta.textContent = COPY.pauseMeta(run);
+    updateAmbient();
+    if (!pauseDialog.open) pauseDialog.showModal();
+    if (focus) {
+      requestAnimationFrame(() => {
+        if (pauseDialog.open) pauseResume.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  function resumeGame() {
+    const target = pauseReturnFocus;
+    paused = false;
+    pauseReturnFocus = null;
+    if (pauseDialog.open) pauseDialog.close();
+    updateAmbient();
+    requestAnimationFrame(() => {
+      if (target?.isConnected) target.focus({ preventScroll: true });
+      else if (run) board.focusIndex(currentFloor(run).entryIndex);
+    });
+  }
+
+  function goHomeFromPause() {
+    paused = false;
+    pauseReturnFocus = null;
+    if (pauseDialog.open) pauseDialog.close();
+    showHome();
+  }
+
+  function openSettings({ fromPause = false } = {}) {
+    feedback.unlock();
+    playCue(CUE.settingsOpen);
+    sheetReturnToPause = Boolean(fromPause && paused);
+    if (pauseDialog.open) pauseDialog.close();
+    if (!settingsDialog.open) settingsDialog.showModal();
+    updateAmbient();
+  }
+
+  function openHowTo({ fromPause = false } = {}) {
+    feedback.unlock();
+    playCue(CUE.settingsOpen);
+    sheetReturnToPause = Boolean(fromPause && paused);
+    if (pauseDialog.open) pauseDialog.close();
+    if (!howDialog.open) howDialog.showModal();
+    updateAmbient();
+  }
+
+  function handleSheetClosed() {
+    const reopen = sheetReturnToPause && paused && run && !gameScreen.hidden;
+    sheetReturnToPause = false;
+    updateAmbient();
+    if (reopen) openPause({ focus: true });
   }
 
   function uiClick() {
@@ -566,13 +804,16 @@ export function createApp(root) {
       run &&
         run.phase === PHASE.PLAYING &&
         !gameScreen.hidden &&
-        !gameSettings.open &&
-        !homeSettings.open &&
+        !paused &&
+        !settingsDialog.open &&
+        !howDialog.open &&
         !confirmDialog.open &&
         !resultView.isOpen(),
     );
     feedback.setAmbient(playing);
-    feedback.setAlarm(run?.alarm ?? 0);
+    // Pause suspends the alarm/tension layers without losing the run's alarm;
+    // resuming restores the current level.
+    feedback.setAlarm(paused ? 0 : (run?.alarm ?? 0));
   }
 
   function checkAlarmThresholds(event) {
@@ -820,7 +1061,7 @@ export function createApp(root) {
   }
 
   function handleTap(index) {
-    if (!run || animating) return;
+    if (!run || animating || paused) return;
     feedback.unlock();
     const cell = currentFloor(run).cells[index];
     if (!cell) return;
@@ -866,13 +1107,13 @@ export function createApp(root) {
   }
 
   function handleMark(index) {
-    if (!run || animating) return;
+    if (!run || animating || paused) return;
     feedback.unlock();
     apply(markCell(run, index));
   }
 
   function handleClear(index) {
-    if (!run || animating) return;
+    if (!run || animating || paused) return;
     feedback.unlock();
     apply(clearMark(run, index));
   }

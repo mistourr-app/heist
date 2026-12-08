@@ -3,10 +3,10 @@ import { COPY } from './copy.js';
 import { createIcon } from './icons.js';
 
 /**
- * HUD composition: one appbar stats line (floor, alarm, artifacts), settings,
+ * HUD composition: one appbar stats line (floor, alarm, artifacts), pause,
  * three inventory buttons and one status line. No brand, no bottom bar.
  */
-export function createHud(root, { onSettings, onSlot } = {}) {
+export function createHud(root, { onPause, onSlot } = {}) {
   const refs = {
     floorStat: root.querySelector('#floor-stat'),
     floorLabel: root.querySelector('#floor-label'),
@@ -17,7 +17,7 @@ export function createHud(root, { onSettings, onSlot } = {}) {
     artifactStat: root.querySelector('#artifact-stat'),
     artifactLabel: root.querySelector('#artifact-label'),
     artifactPips: [...root.querySelectorAll('#artifact-stat .ds-pip')],
-    settings: root.querySelector('#game-settings-open'),
+    pause: root.querySelector('#game-pause'),
     notice: root.querySelector('#notice'),
     slots: {
       key: root.querySelector('#slot-key'),
@@ -47,8 +47,8 @@ export function createHud(root, { onSettings, onSlot } = {}) {
     refs.slots[slot].addEventListener('click', () => onSlot?.(slot));
   }
 
-  refs.settings.setAttribute('aria-label', COPY.settingsLabel);
-  refs.settings.addEventListener('click', () => onSettings?.());
+  refs.pause.setAttribute('aria-label', COPY.pause);
+  refs.pause.addEventListener('click', () => onPause?.());
   refs.floorLabel.textContent = COPY.floorLabel;
   refs.alarmLabel.textContent = COPY.alarmLabel;
   refs.artifactLabel.textContent = COPY.artifactLabel;
