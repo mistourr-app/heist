@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1c1b18" media="(prefers-color-scheme: dark)">
   <meta name="description" content="A quiet heist. Floors, keys and a safe, taken in order. Offline, no accounts, no noise.">
   <meta name="app-env" content="production">
-  <meta name="app-build" content="2b9550144f">
+  <meta name="app-build" content="3150f042e2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="A Quiet Heist">
@@ -83,6 +83,14 @@
 
         <div class="ds-home__actions">
           <nav class="ds-home__menu" aria-label="Main">
+            <button id="home-continue" class="ds-home__row ds-home__row--continue ds-home__continue" type="button" hidden>
+              <span class="ds-home__index" aria-hidden="true">00</span>
+              <span class="ds-home__content">
+                <span id="home-continue-label" class="ds-home__label"></span>
+                <span id="home-continue-meta" class="ds-home__meta"></span>
+              </span>
+              <svg class="ds-icon ds-home__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
             <button id="home-start" class="ds-home__row ds-home__row--continue" type="button">
               <span class="ds-home__index" aria-hidden="true">01</span>
               <span id="home-start-label" class="ds-home__label"></span>

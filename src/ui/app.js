@@ -19,6 +19,7 @@ import {
   pendingSafeUnlock,
 } from '../engine/selectors.js';
 import { createFeedback } from '../styles/vendor/quiet-grid/quiet-grid-feedback.js';
+import { clearRun, loadRun, saveRun } from '../storage/run-save.js';
 import {
   createAnaLoader,
   TRACK_CACHE,
@@ -35,6 +36,7 @@ import {
 } from './alarm-feedback.js';
 import { casingCueKit, CUE } from './feedback-kit.js';
 import { createHud } from './hud.js';
+import { homeRunModel } from './home-model.js';
 import {
   addFlightCover,
   createFlightLayer,
@@ -84,6 +86,10 @@ export function createApp(root) {
   const homeScreen = root.querySelector('#home-screen');
   const gameScreen = root.querySelector('#game-screen');
   const gridMount = root.querySelector('#grid');
+  const homeStart = root.querySelector('#home-start');
+  const homeContinue = root.querySelector('#home-continue');
+  const homeContinueLabel = root.querySelector('#home-continue-label');
+  const homeContinueMeta = root.querySelector('#home-continue-meta');
   const settingsDialog = root.querySelector('#settings');
   const howDialog = root.querySelector('#how-to-play');
   const pauseDialog = root.querySelector('#pause');
@@ -98,6 +104,7 @@ export function createApp(root) {
   const confirmCancel = root.querySelector('#confirm-cancel');
 
   let run = null;
+  let savedRun = loadRun();
   let pendingConfirm = null;
   let confirmReturn = null;
   let animating = false;
@@ -200,6 +207,7 @@ export function createApp(root) {
   setText(root, '#home-tagline', HOME_TAGLINE);
   setText(root, '#home-brand', HOME_WORDMARK);
   setText(root, '#home-start-label', COPY.start);
+  setText(root, '#home-continue-label', COPY.continue);
   setText(root, '#home-settings-open', COPY.settings);
   setText(root, '#home-how-open', COPY.howToPlay);
   setText(root, '#settings-title', COPY.settingsTitle);
@@ -294,10 +302,31 @@ export function createApp(root) {
   });
 
   root.querySelector('#home-start').addEventListener('click', () => {
+    savedRun = loadRun();
+    syncHomeRun();
+    if (savedRun) {
+      feedback.unlock();
+      playCue(CUE.ui);
+      askConfirm('new', homeStart);
+      return;
+    }
     feedback.unlock().then(() => {
       playCue(CUE.start);
       feedback.vibrate(CUE.start);
       startGame();
+    });
+  });
+  homeContinue.addEventListener('click', () => {
+    const candidate = loadRun();
+    if (!candidate) {
+      savedRun = null;
+      syncHomeRun();
+      return;
+    }
+    feedback.unlock().then(() => {
+      playCue(CUE.start);
+      feedback.vibrate(CUE.start);
+      restoreRun(candidate);
     });
   });
   root.querySelector('#home-settings-open').addEventListener('click', () => {
@@ -370,8 +399,10 @@ export function createApp(root) {
   pauseDialog.addEventListener('close', updateAmbient);
   root.querySelector('#result').addEventListener('close', updateAmbient);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) updateAmbient();
+    if (document.hidden) persistRun();
+    else updateAmbient();
   });
+  window.addEventListener('pagehide', persistRun);
 
   function openDialog(dialog) {
     if (!dialog.open) dialog.showModal();
@@ -405,7 +436,12 @@ export function createApp(root) {
   }
 
   function askConfirm(kind, trigger = null, { fromPause = false } = {}) {
-    const copy = kind === 'restart' ? COPY.confirmRestart : COPY.confirmExit;
+    const copy =
+      kind === 'restart'
+        ? COPY.confirmRestart
+        : kind === 'new'
+          ? COPY.confirmNewRun
+          : COPY.confirmExit;
     const returnDialog = settingsDialog.open
       ? settingsDialog
       : howDialog.open
@@ -443,6 +479,19 @@ export function createApp(root) {
       if (gameScreen.hidden) startGame();
       else newRun({ focusBoard: true });
       updateAmbient();
+    } else if (action === 'new') {
+      playCue(CUE.start);
+      feedback.vibrate(CUE.start);
+      paused = false;
+      pauseReturnFocus = null;
+      forgetRun();
+      closeDialog(confirmDialog);
+      closeDialog(settingsDialog);
+      closeDialog(howDialog);
+      closeDialog(pauseDialog);
+      if (gameScreen.hidden) startGame();
+      else newRun({ focusBoard: true });
+      updateAmbient();
     } else if (action === 'exit') {
       playCue(CUE.exitHome);
       feedback.vibrate(CUE.exitHome);
@@ -458,7 +507,63 @@ export function createApp(root) {
     }
   }
 
+  function persistRun() {
+    if (!run) return savedRun;
+    if (run.phase !== PHASE.PLAYING) {
+      forgetRun();
+      return null;
+    }
+    savedRun = saveRun(run);
+    return savedRun;
+  }
+
+  function forgetRun() {
+    clearRun();
+    savedRun = null;
+  }
+
+  function syncHomeRun() {
+    const model = homeRunModel(savedRun);
+    homeContinue.hidden = !model.continue;
+    homeStart.classList.toggle(
+      'ds-home__row--continue',
+      model.play.primary,
+    );
+    if (model.continue) {
+      homeContinueLabel.textContent = model.continue.label;
+      homeContinueMeta.textContent = model.continue.meta;
+      homeContinue.setAttribute('aria-label', model.continue.ariaLabel);
+    } else {
+      homeContinueMeta.textContent = '';
+      homeContinue.removeAttribute('aria-label');
+    }
+  }
+
+  function restoreRun(candidate) {
+    resultView.close();
+    paused = false;
+    pauseReturnFocus = null;
+    sheetReturnToPause = false;
+    runEpoch += 1;
+    cancelFlights();
+    animating = false;
+    pendingAutoUnlock = false;
+    run = candidate;
+    homeScreen.hidden = true;
+    gameScreen.hidden = false;
+    root.querySelector('#app').dataset.screen = 'game';
+    alarmTicks.clear();
+    savedRun = saveRun(run);
+    board.update(run);
+    hud.update(run);
+    hud.say(COPY.resumeRun);
+    feedback.setAlarm(run.alarm);
+    updateAmbient();
+    requestAnimationFrame(() => board.focusIndex(currentFloor(run).entryIndex));
+  }
+
   function showHome() {
+    persistRun();
     paused = false;
     pauseReturnFocus = null;
     sheetReturnToPause = false;
@@ -476,6 +581,7 @@ export function createApp(root) {
     homeScreen.hidden = false;
     root.querySelector('#app').dataset.screen = 'home';
     updateAmbient();
+    syncHomeRun();
     // Land focus on the screen, not on Start: the start screen must not paint
     // a row focus ring on load or on return. Tab still enters at Start.
     homeScreen.focus({ preventScroll: true });
@@ -518,6 +624,7 @@ export function createApp(root) {
       rows: measureRows(),
       seed: randomSeed(),
     });
+    persistRun();
 
     alarmTicks.clear();
     feedback.setAlarm(0);
@@ -711,6 +818,7 @@ export function createApp(root) {
   function openPause({ focus = true } = {}) {
     if (pauseDialog.open) return;
     if (!run || run.phase !== PHASE.PLAYING || gameScreen.hidden) return;
+    persistRun();
     paused = true;
     if (pauseReturnFocus === null) {
       pauseReturnFocus =
@@ -865,6 +973,7 @@ export function createApp(root) {
   function apply(outcome) {
     const wasPlaying = run.phase === PHASE.PLAYING;
     run = outcome.run;
+    persistRun();
     board.update(run);
     hud.update(run);
     feedback.setAlarm(run.alarm);

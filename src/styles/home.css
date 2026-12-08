@@ -150,6 +150,38 @@
   white-space: nowrap;
 }
 
+.ds-home__content {
+  display: flex;
+  grid-column: 2;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding-right: var(--ds-space-3);
+}
+
+.ds-home__content .ds-home__label {
+  padding-right: 0;
+}
+
+.ds-home__meta {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: color-mix(
+    in srgb,
+    var(--ds-action-primary-fg) 70%,
+    var(--ds-action-primary-bg)
+  );
+  font-family: var(--ds-font-family-mono);
+  font-size: var(--ds-font-size-sm);
+  font-weight: var(--ds-font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ds-font-line-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ds-home__arrow {
   grid-column: 3;
   justify-self: end;

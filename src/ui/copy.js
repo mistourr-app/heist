@@ -32,6 +32,12 @@ export function slotLabel(slot) {
 export const COPY = Object.freeze({
   boardLabel: 'Floor',
   start: 'Play',
+  continue: 'Continue',
+  continueMeta: (run) =>
+    `Floor ${run.floorIndex + 1}/${run.floors.length} · Alarm ${run.alarm}/${run.alarmMax}`,
+  continueAria: (run) =>
+    `Continue, floor ${run.floorIndex + 1} of ${run.floors.length}, alarm ${run.alarm} of ${run.alarmMax}`,
+  resumeRun: 'Run restored.',
   settings: 'Settings',
   howToPlay: 'How to play',
 
@@ -248,6 +254,11 @@ export const COPY = Object.freeze({
     title: 'Restart this heist?',
     text: 'Current progress will be lost.',
     ok: 'Restart',
+  },
+  confirmNewRun: {
+    title: 'Start a new heist?',
+    text: 'Current run will be lost.',
+    ok: 'New heist',
   },
   confirmExit: {
     title: 'Leave to home?',
