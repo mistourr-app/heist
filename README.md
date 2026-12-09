@@ -4,8 +4,8 @@ A quiet heist. Floors, keys and a safe, taken in order.
 
 - Play: https://mistourr-app.github.io/casing/
 - Version: 0.1.0
-- Build: 3150f042e2
-- Design system: Quiet Grid 0.4.6
+- Build: b9b50702db
+- Design system: Quiet Grid 0.4.7
 
 This repository contains the deploy artifact only. The game runs fully in the browser and works offline after the first load.
 

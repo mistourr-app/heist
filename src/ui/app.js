@@ -396,6 +396,14 @@ export function createApp(root) {
   });
   settingsDialog.addEventListener('close', handleSheetClosed);
   howDialog.addEventListener('close', handleSheetClosed);
+  /* Backdrop click closes sheet dialogs. This mirrors DS quiet-grid.js
+     initDialogs; the panel swallows its own clicks, so only the bare
+     <dialog> target reaches here. */
+  for (const dialog of [settingsDialog, howDialog, confirmDialog]) {
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) closeDialog(dialog);
+    });
+  }
   pauseDialog.addEventListener('close', updateAmbient);
   root.querySelector('#result').addEventListener('close', updateAmbient);
   document.addEventListener('visibilitychange', () => {
@@ -526,7 +534,7 @@ export function createApp(root) {
     const model = homeRunModel(savedRun);
     homeContinue.hidden = !model.continue;
     homeStart.classList.toggle(
-      'ds-home__row--continue',
+      'ds-home__row--primary',
       model.play.primary,
     );
     if (model.continue) {

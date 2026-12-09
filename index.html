@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1c1b18" media="(prefers-color-scheme: dark)">
   <meta name="description" content="A quiet heist. Floors, keys and a safe, taken in order. Offline, no accounts, no noise.">
   <meta name="app-env" content="production">
-  <meta name="app-build" content="3150f042e2">
+  <meta name="app-build" content="b9b50702db">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="A Quiet Heist">
@@ -29,8 +29,6 @@
   <link rel="stylesheet" href="./src/styles/vendor/quiet-grid/theme-casing.css">
   <link rel="stylesheet" href="./src/styles/vendor/quiet-grid/theme-casing-dark.css">
   <link rel="stylesheet" href="./src/styles/vendor/quiet-grid/quiet-grid.css">
-  <link rel="stylesheet" href="./src/styles/home.css">
-  <link rel="stylesheet" href="./src/styles/pause.css">
 
   <script>
     /* Resolve the stored theme and motion preference before first paint.
@@ -77,13 +75,13 @@
       <div class="ds-home__inner">
         <header class="ds-home__brand">
           <p id="home-kicker" class="ds-home__kicker">A QUIET</p>
-          <h1 id="home-brand" class="ds-home__wordmark"></h1>
+          <h1 id="home-brand" class="ds-home__wordmark ds-home__wordmark--trim"></h1>
           <p id="home-tagline" class="ds-home__tagline">One floor at a time.</p>
         </header>
 
         <div class="ds-home__actions">
           <nav class="ds-home__menu" aria-label="Main">
-            <button id="home-continue" class="ds-home__row ds-home__row--continue ds-home__continue" type="button" hidden>
+            <button id="home-continue" class="ds-home__row ds-home__row--primary" type="button" hidden>
               <span class="ds-home__index" aria-hidden="true">00</span>
               <span class="ds-home__content">
                 <span id="home-continue-label" class="ds-home__label"></span>
@@ -91,7 +89,7 @@
               </span>
               <svg class="ds-icon ds-home__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </button>
-            <button id="home-start" class="ds-home__row ds-home__row--continue" type="button">
+            <button id="home-start" class="ds-home__row ds-home__row--primary" type="button">
               <span class="ds-home__index" aria-hidden="true">01</span>
               <span id="home-start-label" class="ds-home__label"></span>
               <svg class="ds-icon ds-home__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -110,22 +108,22 @@
     <section id="game-screen" class="game" hidden>
       <header id="hud" class="ds-appbar ds-appbar--ruled">
         <div class="ds-appbar__center">
-          <p class="hud__stats">
-            <span id="floor-stat" class="hud__stat" role="group">
-              <span id="floor-label" class="hud__stat-label" aria-hidden="true"></span>
-              <span id="floor-value" class="hud__stat-value" aria-hidden="true"></span>
+          <p class="ds-appbar__stat-group">
+            <span id="floor-stat" class="ds-appbar__stat" role="group">
+              <span id="floor-label" class="ds-appbar__stat-label" aria-hidden="true"></span>
+              <span id="floor-value" class="ds-appbar__stat-value" aria-hidden="true"></span>
             </span>
-            <span class="hud__dot" aria-hidden="true">·</span>
-            <span id="alarm-stat" class="hud__stat" role="group">
-              <span id="alarm-label" class="hud__stat-label" aria-hidden="true"></span>
-              <span id="alarm-value" class="hud__stat-value" aria-hidden="true"></span>
+            <span id="alarm-stat" class="ds-appbar__stat" role="group">
+              <span id="alarm-label" class="ds-appbar__stat-label" aria-hidden="true"></span>
+              <span id="alarm-value" class="ds-appbar__stat-value" aria-hidden="true" data-ds-animate></span>
             </span>
-            <span class="hud__dot" aria-hidden="true">·</span>
-            <span id="artifact-stat" class="hud__stat hud__stat--artifacts ds-pips ds-pips--artifact" role="img">
-              <span id="artifact-label" class="hud__stat-label" aria-hidden="true"></span>
-              <span class="ds-pip ds-pip--diamond" aria-hidden="true"></span>
-              <span class="ds-pip ds-pip--diamond" aria-hidden="true"></span>
-              <span class="ds-pip ds-pip--diamond" aria-hidden="true"></span>
+            <span id="artifact-stat" class="ds-appbar__stat" role="img">
+              <span id="artifact-label" class="ds-appbar__stat-label" aria-hidden="true"></span>
+              <span class="ds-appbar__stat-value ds-pips ds-pips--artifact" aria-hidden="true">
+                <span class="ds-pip ds-pip--diamond"></span>
+                <span class="ds-pip ds-pip--diamond"></span>
+                <span class="ds-pip ds-pip--diamond"></span>
+              </span>
             </span>
           </p>
         </div>
@@ -136,31 +134,31 @@
         </div>
       </header>
 
-      <div id="slots" class="slots" role="group" aria-label="Inventory">
-        <button id="slot-key" class="slot ds-button ds-button--secondary ds-button--sm" type="button">
-          <span id="slot-key-icon" class="slot__icon" aria-hidden="true"></span>
-          <span id="slot-key-label" class="slot__label"></span>
+      <div id="slots" class="ds-slots" role="group" aria-label="Inventory">
+        <button id="slot-key" class="ds-slot ds-slot--key" type="button">
+          <span id="slot-key-icon" class="ds-slot__icon" aria-hidden="true"></span>
+          <span id="slot-key-label" class="ds-slot__label"></span>
         </button>
-        <button id="slot-object" class="slot ds-button ds-button--secondary ds-button--sm" type="button">
-          <span id="slot-object-icon" class="slot__icon" aria-hidden="true"></span>
-          <span id="slot-object-label" class="slot__label"></span>
+        <button id="slot-object" class="ds-slot ds-slot--plan" type="button">
+          <span id="slot-object-icon" class="ds-slot__icon" aria-hidden="true"></span>
+          <span id="slot-object-label" class="ds-slot__label"></span>
         </button>
-        <button id="slot-enemy" class="slot ds-button ds-button--secondary ds-button--sm" type="button">
-          <span id="slot-enemy-icon" class="slot__icon" aria-hidden="true"></span>
-          <span id="slot-enemy-label" class="slot__label"></span>
+        <button id="slot-enemy" class="ds-slot ds-slot--plan" type="button">
+          <span id="slot-enemy-icon" class="ds-slot__icon" aria-hidden="true"></span>
+          <span id="slot-enemy-label" class="ds-slot__label"></span>
         </button>
       </div>
 
       <p id="notice" class="notice ds-status ds-status--wrap" aria-live="polite" aria-atomic="true"></p>
 
-      <main class="field">
-        <div id="grid" class="ds-grid" role="group" data-ds-fit="fill" data-ds-separators="gap" data-ds-cols="12" style="--ds-grid-cols: 12; --ds-grid-rows: 9; --ds-grid-gap: 1px"></div>
+      <main class="field" data-ds-animate>
+        <div id="grid" class="ds-grid" role="group" data-ds-fit="fill" data-ds-separators="gap" data-ds-cols="12"></div>
       </main>
     </section>
   </div>
 
   <dialog id="pause" class="ds-dialog" data-ds-variant="fullscreen" aria-labelledby="pause-title" aria-describedby="pause-body">
-    <div class="ds-pause">
+    <div class="ds-pause ds-pause--top">
       <div class="ds-pause__inner">
         <h2 id="pause-title" class="ds-pause__title"></h2>
         <p id="pause-meta" class="ds-pause__meta"></p>

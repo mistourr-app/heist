@@ -7,6 +7,8 @@
   background: var(--paper);
 }
 
+/* Desktop "document in a window" frame: Casing-only exception, documented in
+   docs/exceptions.md. Not a DS shell. */
 @media (min-width: 460px) {
   .app {
     border-left: 1px solid rgba(37, 35, 31, 0.1);
@@ -54,19 +56,19 @@
 }
 
 .field.is-alarm-strong {
-  --alarm-flash: rgba(163, 49, 38, 0.42);
-  --alarm-duration: 300ms;
+  --alarm-flash: color-mix(in srgb, var(--ds-state-error) 42%, transparent);
+  --alarm-duration: var(--ds-motion-duration-slow);
 }
 
 .field.is-alarm-soft {
-  --alarm-flash: rgba(163, 49, 38, 0.24);
-  --alarm-duration: 220ms;
+  --alarm-flash: color-mix(in srgb, var(--ds-state-error) 24%, transparent);
+  --alarm-duration: var(--ds-motion-duration-base);
 }
 
 .field.is-alarm-flash::after {
-  background: var(--alarm-flash, rgba(163, 49, 38, 0.3));
+  background: var(--alarm-flash, color-mix(in srgb, var(--ds-state-error) 30%, transparent));
   box-shadow: inset 0 0 0 2px var(--danger);
-  animation: field-alarm-flash var(--alarm-duration, 280ms) ease-out;
+  animation: field-alarm-flash var(--alarm-duration) ease-out;
 }
 
 @keyframes field-alarm-flash {
@@ -90,8 +92,9 @@
   }
 }
 
-@media (max-width: 379px) {
-  :root {
-    --pad: 9px;
-  }
+[data-motion="reduced"] .field.is-alarm-flash::after {
+  animation: none;
+  opacity: 1;
+  background: transparent;
+  box-shadow: inset 0 0 0 3px var(--danger);
 }

@@ -1,33 +1,8 @@
+/*
+ * Casing root: colour scheme only. Every palette value is a Quiet Grid token;
+ * compat.css maps the legacy Casing names onto DS tokens. Raw hex belongs to
+ * the DS theme (theme-casing.css / theme-casing-dark.css), never here.
+ */
 :root {
   color-scheme: light;
-
-  --paper: #f3ecdf;
-  --paper-2: #e9dfcf;
-  --paper-3: #fbf7ee;
-  --ink: #25231f;
-  --muted: #675f52;
-  --line: #d1c6b3;
-  --line-strong: #b9ad97;
-  --gold: #85672a;
-  --gold-soft: rgba(133, 103, 42, 0.13);
-  --danger: #a33126;
-  --gold-ink: #fff8ed;
-  --overlay: rgba(28, 25, 20, 0.48);
-
-  --cell-paper: #fbf7ee;
-  --cell-ink: #20201d;
-  --enemy-red: #8c2f39;
-  --artifact-yellow: #a8863f;
-  --key-green: #3f6b4f;
-  --plan-blue: #3f5f6b;
-  --exit-green: #3f6b4f;
-  --entry-ink: #20201d;
-
-  --pad: 10px;
-  --hairline: 1px;
-  --duration: 140ms;
-  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
-
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
