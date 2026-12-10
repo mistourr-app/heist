@@ -46,3 +46,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Narrow result sheet: game-owned hook, not a DS component change. The
+   three-column DS stat grid is 61px per value at 280px, so `100/100` needs
+   the 14px value size instead of the 20px display size. */
+@media (max-width: 300px) {
+  #result .ds-result__value {
+    font-size: var(--ds-font-size-md);
+  }
+}

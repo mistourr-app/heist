@@ -58,6 +58,10 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
 
   mount.setAttribute('aria-label', boardLabel);
 
+  function refreshLabel() {
+    mount.setAttribute('aria-label', boardLabel);
+  }
+
   function cancelPress() {
     if (pressTimer !== null) {
       clearTimeout(pressTimer);
@@ -396,6 +400,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
 
   return {
     update,
+    refreshLabel,
     focusIndex(index) {
       focusAt(index);
     },

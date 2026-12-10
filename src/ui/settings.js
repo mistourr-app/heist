@@ -14,8 +14,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
 
 export const SETTING_KEYS = Object.freeze(['sound', 'ambient', 'haptics']);
 
+export const LANGUAGES = Object.freeze(['en', 'ru']);
+
 const THEMES = new Set(['system', 'light', 'dark']);
 const MOTION = new Set(['system', 'on', 'off']);
+const LANGUAGE = new Set(LANGUAGES);
 
 function defaultStorage() {
   try {
@@ -41,6 +44,11 @@ function normalizeMotion(value) {
   return MOTION.has(value) ? value : DEFAULT_SETTINGS.reduceMotion;
 }
 
+function normalizeLanguage(value) {
+  const tag = String(value ?? '').trim().toLowerCase().split(/[-_]/)[0];
+  return LANGUAGE.has(tag) ? tag : LANGUAGES[0];
+}
+
 export function normalizeSettings(value) {
   const source = value && typeof value === 'object' ? value : {};
   const ambient =
@@ -49,7 +57,7 @@ export function normalizeSettings(value) {
       : typeof source.music === 'boolean'
         ? source.music
         : DEFAULT_SETTINGS.ambient;
-  return {
+  const normalized = {
     theme: normalizeTheme(source.theme),
     reduceMotion: normalizeMotion(source.reduceMotion),
     sound:
@@ -61,6 +69,12 @@ export function normalizeSettings(value) {
         : DEFAULT_SETTINGS.haptics,
     volume: normalizeVolume(source.volume ?? DEFAULT_SETTINGS.volume),
   };
+  // Language is optional in storage: a missing value means the English
+  // default, and older settings records stay byte-identical on rewrite.
+  if (source.language !== undefined) {
+    normalized.language = normalizeLanguage(source.language);
+  }
+  return normalized;
 }
 
 /**
@@ -86,6 +100,7 @@ export function createSettingsStorage(storage = defaultStorage()) {
       if (patch.volume !== undefined) next.volume = patch.volume;
       if (patch.theme !== undefined) next.theme = patch.theme;
       if (patch.reduceMotion !== undefined) next.reduceMotion = patch.reduceMotion;
+      if (patch.language !== undefined) next.language = patch.language;
       saveSettings(next, storage);
     },
   };

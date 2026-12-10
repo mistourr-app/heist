@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1c1b18" media="(prefers-color-scheme: dark)">
   <meta name="description" content="A quiet heist. Floors, keys and a safe, taken in order. Offline, no accounts, no noise.">
   <meta name="app-env" content="production">
-  <meta name="app-build" content="b9b50702db">
+  <meta name="app-build" content="e1d7a304de">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="A Quiet Heist">
@@ -50,7 +50,19 @@
       var resolved = theme === 'system' ? (dark ? 'dark' : 'light') : theme;
       resolved = resolved === 'dark' ? 'dark' : 'light';
 
+      /* English is the default. ?lang=ru is the QA override; a saved choice is
+         next. The same normalisation lives in src/i18n/index.js. */
+      var locale = new URLSearchParams(window.location.search).get('lang');
+      if (locale !== 'en' && locale !== 'ru') {
+        locale =
+          settings && (settings.language === 'ru' || settings.language === 'en')
+            ? settings.language
+            : 'en';
+      }
+
       var html = document.documentElement;
+      html.lang = locale;
+      html.dataset.locale = locale;
       html.dataset.theme = resolved;
       html.dataset.dsTheme = resolved === 'dark' ? 'casing-dark' : 'casing';
       html.style.colorScheme = resolved;
@@ -80,7 +92,7 @@
         </header>
 
         <div class="ds-home__actions">
-          <nav class="ds-home__menu" aria-label="Main">
+          <nav id="home-menu" class="ds-home__menu">
             <button id="home-continue" class="ds-home__row ds-home__row--primary" type="button" hidden>
               <span class="ds-home__index" aria-hidden="true">00</span>
               <span class="ds-home__content">
@@ -134,7 +146,7 @@
         </div>
       </header>
 
-      <div id="slots" class="ds-slots" role="group" aria-label="Inventory">
+      <div id="slots" class="ds-slots" role="group">
         <button id="slot-key" class="ds-slot ds-slot--key" type="button">
           <span id="slot-key-icon" class="ds-slot__icon" aria-hidden="true"></span>
           <span id="slot-key-label" class="ds-slot__label"></span>
@@ -188,7 +200,7 @@
         </button>
       </header>
       <div class="ds-dialog__body">
-        <p class="ds-section-label">Appearance</p>
+        <p id="settings-appearance-label" class="ds-section-label"></p>
         <div class="ds-settings">
           <div class="ds-setting ds-setting--static">
             <div class="ds-setting__text">
@@ -218,7 +230,23 @@
           </div>
         </div>
 
-        <p class="ds-section-label">Sound</p>
+        <p id="settings-language-label" class="ds-section-label"></p>
+        <div class="ds-settings">
+          <div class="ds-setting ds-setting--static">
+            <div class="ds-setting__text">
+              <span id="setting-language-label" class="ds-setting__label"></span>
+              <span id="setting-language-helper" class="ds-setting__helper"></span>
+            </div>
+            <div class="ds-setting__control">
+              <div class="ds-segmented ds-segmented--inline" role="group" aria-labelledby="setting-language-label">
+                <button class="ds-segmented__button" type="button" data-setting="language" data-value="en"></button>
+                <button class="ds-segmented__button" type="button" data-setting="language" data-value="ru"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p id="settings-sound-label" class="ds-section-label"></p>
         <div class="ds-settings">
           <button class="ds-setting" type="button" role="switch" aria-checked="true" data-setting="sound">
             <span id="setting-sound" class="ds-setting__label"></span>
@@ -323,7 +351,7 @@
   </dialog>
 
   <noscript>
-    <p class="noscript">This heist needs JavaScript.</p>
+    <p class="noscript">This heist needs JavaScript. Для игры нужен JavaScript.</p>
   </noscript>
 
   <script type="module" src="./src/main.js"></script>

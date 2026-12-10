@@ -21,24 +21,20 @@ export function createResultView(root, { onNew, onView } = {}) {
     floor: root.querySelector('#result-floor-value'),
   };
 
-  viewButton.textContent = COPY.viewBoard;
-  newButton.textContent = COPY.newHeist;
-  newButton.setAttribute('aria-label', COPY.newHeistLabel);
-  for (const key of Object.keys(statLabels)) {
-    statLabels[key].textContent = COPY.resultStats[key];
-  }
-  viewButton.addEventListener('click', () => {
-    close();
-    onView?.();
-  });
-  newButton.addEventListener('click', () => onNew?.());
+  let lastRun = null;
 
-  function isOpen() {
-    return dialog.open || dialog.hasAttribute('open');
+  function applyLabels() {
+    viewButton.textContent = COPY.viewBoard;
+    newButton.textContent = COPY.newHeist;
+    newButton.setAttribute('aria-label', COPY.newHeistLabel);
+    for (const key of Object.keys(statLabels)) {
+      statLabels[key].textContent = COPY.resultStats[key];
+    }
   }
 
-  function show(run) {
-    const copy = run.phase === PHASE.WON ? COPY.resultWon(run) : COPY.resultLost(run);
+  function render(run) {
+    const copy =
+      run.phase === PHASE.WON ? COPY.resultWon(run) : COPY.resultLost(run);
     kicker.textContent = copy.kicker;
     title.textContent = copy.title;
     text.textContent = copy.text;
@@ -48,7 +44,16 @@ export function createResultView(root, { onNew, onView } = {}) {
     statValues.artifacts.textContent = `${run.artifacts}/${run.artifactTarget}`;
     statValues.alarm.textContent = `${run.alarm}/${run.alarmMax}`;
     statValues.floor.textContent = `${run.floorIndex + 1}/${run.floors.length}`;
+  }
 
+  function isOpen() {
+    return dialog.open || dialog.hasAttribute('open');
+  }
+
+  function show(run) {
+    lastRun = run;
+    applyLabels();
+    render(run);
     if (isOpen()) return;
     if (typeof dialog.showModal === 'function') {
       dialog.showModal();
@@ -56,6 +61,11 @@ export function createResultView(root, { onNew, onView } = {}) {
       dialog.setAttribute('open', '');
     }
     newButton.focus({ preventScroll: true });
+  }
+
+  function refresh() {
+    applyLabels();
+    if (lastRun) render(lastRun);
   }
 
   function close() {
@@ -67,5 +77,13 @@ export function createResultView(root, { onNew, onView } = {}) {
     }
   }
 
-  return { show, close, isOpen };
+  viewButton.addEventListener('click', () => {
+    close();
+    onView?.();
+  });
+  newButton.addEventListener('click', () => onNew?.());
+
+  applyLabels();
+
+  return { show, close, isOpen, refresh };
 }

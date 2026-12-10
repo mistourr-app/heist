@@ -1,7 +1,5 @@
 import {
-  HOME_DESCRIPTION,
   HOME_KICKER,
-  HOME_TAGLINE,
   HOME_WORDMARK,
 } from '../engine/brand.js';
 import { CELL, DEFAULT_COLUMNS, EVENT, PHASE } from '../engine/constants.js';
@@ -37,6 +35,7 @@ import {
 import { casingCueKit, CUE } from './feedback-kit.js';
 import { createHud } from './hud.js';
 import { homeRunModel } from './home-model.js';
+import { getLocale, initI18n, localeFromSearch, t } from '../i18n/index.js';
 import {
   addFlightCover,
   createFlightLayer,
@@ -69,6 +68,7 @@ function mergeFeedbackSettings(base, next) {
     ambient: next.music,
     haptics: next.haptics,
     volume: next.volume,
+    language: base.language,
   };
 }
 
@@ -120,6 +120,13 @@ export function createApp(root) {
   const alarmTicks = new Set();
   let settings = loadSettings();
   const settingsStorage = createSettingsStorage();
+  // Stored preference first, then the ?lang=ru QA override. English is the
+  // product default when neither is present.
+  initI18n(
+    localeFromSearch(globalThis.location?.search ?? '') ||
+      settings.language ||
+      'en',
+  );
   const settingButtons = [
     ...root.querySelectorAll('button[data-setting][role="switch"]'),
   ];
@@ -198,75 +205,107 @@ export function createApp(root) {
     onClear: handleClear,
   });
 
-  document.title = 'A Quiet Heist';
-  document
-    .querySelector('meta[name="description"]')
-    ?.setAttribute('content', HOME_DESCRIPTION);
+  /**
+   * Resolve every shell string through the active locale. Safe to call again
+   * after a language switch: it never touches run state or the board layout.
+   */
+  function renderCopy() {
+    document.documentElement.lang = getLocale();
+    document.title = t('meta.title');
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute('content', t('meta.description'));
 
-  setText(root, '#home-kicker', HOME_KICKER);
-  setText(root, '#home-tagline', HOME_TAGLINE);
-  setText(root, '#home-brand', HOME_WORDMARK);
-  setText(root, '#home-start-label', COPY.start);
-  setText(root, '#home-continue-label', COPY.continue);
-  setText(root, '#home-settings-open', COPY.settings);
-  setText(root, '#home-how-open', COPY.howToPlay);
-  setText(root, '#settings-title', COPY.settingsTitle);
-  setText(root, '#settings-done', COPY.close);
-  setText(root, '#how-title', COPY.howToPlayTitle);
-  setText(root, '#how-intro', COPY.howToPlayIntro);
-  setText(root, '#how-done', COPY.close);
-  for (const selector of ['#settings-close', '#how-close', '#confirm-close']) {
-    root.querySelector(selector)?.setAttribute('aria-label', COPY.close);
+    setText(root, '#home-kicker', HOME_KICKER);
+    setText(root, '#home-tagline', t('home.tagline'));
+    setText(root, '#home-brand', HOME_WORDMARK);
+    root
+      .querySelector('#home-menu')
+      ?.setAttribute('aria-label', t('home.mainNav'));
+    setText(root, '#home-start-label', COPY.start);
+    setText(root, '#home-continue-label', COPY.continue);
+    setText(root, '#home-settings-open', COPY.settings);
+    setText(root, '#home-how-open', COPY.howToPlay);
+    setText(root, '#settings-title', COPY.settingsTitle);
+    setText(root, '#settings-done', COPY.close);
+    setText(root, '#how-title', COPY.howToPlayTitle);
+    setText(root, '#how-intro', COPY.howToPlayIntro);
+    setText(root, '#how-done', COPY.close);
+    for (const selector of ['#settings-close', '#how-close', '#confirm-close']) {
+      root.querySelector(selector)?.setAttribute('aria-label', COPY.close);
+    }
+
+    setText(root, '#settings-appearance-label', t('settings.sectionAppearance'));
+    setText(root, '#settings-language-label', t('settings.sectionLanguage'));
+    setText(root, '#settings-sound-label', t('settings.sectionSound'));
+    setText(root, '#setting-theme-label', COPY.theme);
+    setText(root, '#setting-theme-helper', COPY.themeHelper);
+    setText(root, '#setting-motion-label', COPY.reduceMotion);
+    setText(root, '#setting-motion-helper', COPY.motionHelper);
+    setText(root, '#setting-language-label', t('settings.languageLabel'));
+    setText(root, '#setting-language-helper', t('settings.languageHelper'));
+    setText(root, '#setting-sound', COPY.sound);
+    setText(root, '#setting-ambient', COPY.ambient);
+    setText(root, '#setting-haptics', COPY.haptics);
+    setText(root, '#setting-volume-label', COPY.volume);
+    setText(root, '#settings-music-credit', COPY.musicCredit);
+    root.querySelector('#slots')?.setAttribute('aria-label', t('hud.inventory'));
+
+    const segmentedLabels = {
+      theme: {
+        system: COPY.themeSystem,
+        light: COPY.themeLight,
+        dark: COPY.themeDark,
+      },
+      reduceMotion: {
+        system: COPY.motionSystem,
+        on: COPY.motionOn,
+        off: COPY.motionOff,
+      },
+      language: {
+        en: t('settings.languageEnglish'),
+        ru: t('settings.languageRussian'),
+      },
+    };
+    for (const button of segmentedButtons) {
+      const key = button.dataset.setting;
+      const value = button.dataset.value;
+      button.textContent = segmentedLabels[key]?.[value] ?? value;
+    }
+
+    const howSteps = root.querySelector('#how-steps');
+    if (howSteps) {
+      howSteps.replaceChildren(
+        ...COPY.howToPlaySteps.map((step) => {
+          const item = document.createElement('li');
+          item.textContent = step;
+          return item;
+        }),
+      );
+    }
+
+    setText(root, '#pause-title', COPY.paused);
+    setText(root, '#pause-body', COPY.pauseBody);
+    setText(root, '#pause-resume', COPY.resume);
+    setText(root, '#pause-home', COPY.home);
+    setText(root, '#pause-restart', COPY.restart);
+    setText(root, '#pause-settings', COPY.settings);
+    setText(root, '#pause-how', COPY.howToPlay);
+    root.querySelector('#game-pause')?.setAttribute('aria-label', COPY.pause);
+    setText(root, '#confirm-cancel', COPY.cancel);
+
+    resultView.refresh();
+    hud.refresh();
+    board.refreshLabel();
+    syncHomeRun();
+    syncSettingsUI();
+    if (run) {
+      board.update(run);
+      hud.update(run);
+    }
   }
 
-  setText(root, '#setting-theme-label', COPY.theme);
-  setText(root, '#setting-theme-helper', COPY.themeHelper);
-  setText(root, '#setting-motion-label', COPY.reduceMotion);
-  setText(root, '#setting-motion-helper', COPY.motionHelper);
-  setText(root, '#setting-sound', COPY.sound);
-  setText(root, '#setting-ambient', COPY.ambient);
-  setText(root, '#setting-haptics', COPY.haptics);
-  setText(root, '#setting-volume-label', COPY.volume);
-  setText(root, '#settings-music-credit', COPY.musicCredit);
-
-  const segmentedLabels = {
-    theme: {
-      system: COPY.themeSystem,
-      light: COPY.themeLight,
-      dark: COPY.themeDark,
-    },
-    reduceMotion: {
-      system: COPY.motionSystem,
-      on: COPY.motionOn,
-      off: COPY.motionOff,
-    },
-  };
-  for (const button of segmentedButtons) {
-    const key = button.dataset.setting;
-    const value = button.dataset.value;
-    button.textContent = segmentedLabels[key]?.[value] ?? value;
-  }
-
-  const howSteps = root.querySelector('#how-steps');
-  if (howSteps) {
-    howSteps.replaceChildren(
-      ...COPY.howToPlaySteps.map((step) => {
-        const item = document.createElement('li');
-        item.textContent = step;
-        return item;
-      }),
-    );
-  }
-
-  setText(root, '#pause-title', COPY.paused);
-  setText(root, '#pause-body', COPY.pauseBody);
-  setText(root, '#pause-resume', COPY.resume);
-  setText(root, '#pause-home', COPY.home);
-  setText(root, '#pause-restart', COPY.restart);
-  setText(root, '#pause-settings', COPY.settings);
-  setText(root, '#pause-how', COPY.howToPlay);
-  root.querySelector('#game-pause')?.setAttribute('aria-label', COPY.pause);
-  setText(root, '#confirm-cancel', COPY.cancel);
+  renderCopy();
 
   for (const button of settingButtons) {
     button.addEventListener('click', () => {
@@ -746,7 +785,10 @@ export function createApp(root) {
     }
     for (const button of segmentedButtons) {
       const key = button.dataset.setting;
-      const selected = settings[key] === button.dataset.value;
+      const selected =
+        key === 'language'
+          ? getLocale() === button.dataset.value
+          : settings[key] === button.dataset.value;
       button.setAttribute('aria-pressed', String(selected));
     }
     for (const input of volumeInputs) {
@@ -781,6 +823,16 @@ export function createApp(root) {
   function setSegmentedSetting(key, value) {
     if (!key || !value) return;
     feedback.unlock();
+    if (key === 'language') {
+      const locale = value === 'ru' ? 'ru' : 'en';
+      if (getLocale() === locale) return;
+      settings = { ...settings, language: locale };
+      settingsStorage.save(settings);
+      initI18n(locale);
+      renderCopy();
+      playCue(CUE.ui);
+      return;
+    }
     if (key === 'theme') {
       if (settings.theme === value) return;
       settings = { ...settings, theme: value };

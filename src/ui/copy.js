@@ -1,274 +1,490 @@
 /**
- * Player-facing copy in one module. Sentence case throughout; the brand name
- * is passed in by the composition root.
+ * Player-facing copy facade. The strings themselves live in src/i18n/en.js and
+ * src/i18n/ru.js; this module keeps the historical COPY API for the UI and the
+ * tests, resolving every value through the active locale.
  */
 
-import { ARTIFACTS_PER_FLOOR, CELL, PLAN_TYPE } from '../engine/constants.js';
+import {
+  ARTIFACTS_PER_FLOOR,
+  CAMERA_ALARM,
+  CELL,
+  GUARD_ALARM,
+  PLAN_TYPE,
+} from '../engine/constants.js';
+import { plural, t } from '../i18n/index.js';
 
 export const VERSION = '0.1.0';
 
 function threatWord(count) {
-  return count === 1 ? 'threat' : 'threats';
+  return plural(
+    count,
+    t('status.threatOne'),
+    t('status.threatFew'),
+    t('status.threatMany'),
+  );
 }
 
 function nearby(count) {
-  return count === 0 ? 'No threats nearby.' : `${count} ${threatWord(count)} nearby.`;
+  if (count === 0) return t('status.nearbyZero');
+  return t('status.nearby', { count, threat: threatWord(count) });
 }
 
 function threatsNearby(count) {
-  return `${count} threats nearby`;
+  return t('aria.threatsNearby', {
+    count,
+    threat: threatWord(count),
+  });
 }
 
 export function planName(type) {
-  return type === PLAN_TYPE.GUARD ? 'enemy plan' : 'object plan';
+  return type === PLAN_TYPE.GUARD
+    ? t('hud.enemyPlan').toLowerCase()
+    : t('hud.objectPlan').toLowerCase();
 }
 
 export function slotLabel(slot) {
-  if (slot === 'key') return 'Key';
-  if (slot === 'objectPlan') return 'Object plan';
-  return 'Enemy plan';
+  if (slot === 'key') return t('hud.key');
+  if (slot === 'objectPlan') return t('hud.objectPlan');
+  return t('hud.enemyPlan');
 }
 
 export const COPY = Object.freeze({
-  boardLabel: 'Floor',
-  start: 'Play',
-  continue: 'Continue',
+  get boardLabel() {
+    return t('board.label');
+  },
+  get start() {
+    return t('home.start');
+  },
+  get continue() {
+    return t('home.continue');
+  },
   continueMeta: (run) =>
-    `Floor ${run.floorIndex + 1}/${run.floors.length} · Alarm ${run.alarm}/${run.alarmMax}`,
+    t('home.continueMeta', {
+      floor: run.floorIndex + 1,
+      total: run.floors.length,
+      alarm: run.alarm,
+      max: run.alarmMax,
+    }),
   continueAria: (run) =>
-    `Continue, floor ${run.floorIndex + 1} of ${run.floors.length}, alarm ${run.alarm} of ${run.alarmMax}`,
-  resumeRun: 'Run restored.',
-  settings: 'Settings',
-  howToPlay: 'How to play',
+    t('home.continueAria', {
+      floor: run.floorIndex + 1,
+      total: run.floors.length,
+      alarm: run.alarm,
+      max: run.alarmMax,
+    }),
+  get resumeRun() {
+    return t('home.resumeRun');
+  },
+  get settings() {
+    return t('home.settings');
+  },
+  get howToPlay() {
+    return t('home.howToPlay');
+  },
 
-  floorLabel: 'Floor',
+  get floorLabel() {
+    return t('hud.floor');
+  },
   floorValue: (floor, total) => `${floor}/${total}`,
-  alarmLabel: 'Alarm',
+  get alarmLabel() {
+    return t('hud.alarm');
+  },
   alarmValue: (alarm, max) => `${alarm}/${max}`,
-  artifactLabel: 'Artifacts',
-  artifactAria: (count) => `Artifacts ${count} of ${ARTIFACTS_PER_FLOOR}`,
-  inventoryLabel: 'Inventory',
-  settingsLabel: 'Settings',
-
-  slotLabels: {
-    key: 'Key',
-    objectPlan: 'Object plan',
-    enemyPlan: 'Enemy plan',
+  get artifactLabel() {
+    return t('hud.artifacts');
+  },
+  artifactAria: (count) =>
+    t('hud.artifactAria', { count, target: ARTIFACTS_PER_FLOOR }),
+  get inventoryLabel() {
+    return t('hud.inventory');
+  },
+  get settingsLabel() {
+    return t('settings.title');
   },
 
-  intro: 'Find the key, open the vault, find the exit. Hold to clear.',
-  mark: 'Marked. Tap again to open. Hold to clear.',
-  clear: 'Mark cleared.',
-  alreadyOpen: 'Already open.',
-  empty: (count) => nearby(count),
-
-  guard: (alarm, max) => `Guard. +30 alarm. Alarm ${alarm}/${max}.`,
-  camera: (alarm, max) => `Camera. +10 alarm. Alarm ${alarm}/${max}.`,
-  lost: (max) => `Caught. Alarm ${max}/${max}.`,
-  keyFound: 'Key found. It opens the locked safe on this floor.',
-  planFound: (type) =>
-    type === PLAN_TYPE.GUARD
-      ? 'Enemy plan found. It applies on the next floor.'
-      : 'Object plan found. It applies on the next floor.',
-  safeLocked: 'Locked safe. Find the key on this floor.',
-  artifact: (event) => {
-    const prefix = event.keyUsed ? 'Key used. ' : '';
-    const base = `${prefix}Artifact ${event.floorArtifacts}/${event.floorArtifactTarget}. ${event.artifacts}/${event.artifactTarget} total.`;
-    return event.floorComplete ? `${base} Exit ready.` : base;
-  },
-  exitLocked: (floorArtifacts, target) =>
-    `Exit locked. ${floorArtifacts}/${target} artifacts.`,
-  exitFound: (floorArtifacts, target) =>
-    floorArtifacts >= target
-      ? 'Exit found. Tap again to leave.'
-      : `Exit found. Locked until ${target}/${target} artifacts.`,
-  floorAdvance: (floor, total, plans) => {
-    const parts = [];
-    if (plans?.object && plans?.enemy) parts.push('Object and enemy plans applied.');
-    else if (plans?.object) parts.push('Object plan applied.');
-    else if (plans?.enemy) parts.push('Enemy plan applied.');
-    return [`Floor ${floor}/${total}.`, ...parts].join(' ');
-  },
-  won: 'Clean getaway.',
-
-  resultWon: (run) => ({
-    kicker: 'Heist complete',
-    title: 'Clean getaway',
-    text: `${run.artifacts}/${run.artifactTarget} artifacts · Alarm ${run.alarm}/${run.alarmMax} · 3 floors`,
-  }),
-  resultLost: (run) => {
-    const source = run.lossCause === 'camera' ? 'a camera' : 'a guard';
+  get slotLabels() {
     return {
-      kicker: 'Heist failed',
-      title: 'Caught',
-      text: `Floor ${run.floorIndex + 1}/3 · ${run.artifacts}/${run.artifactTarget} artifacts · Alarm ${run.alarm}/${run.alarmMax}`,
-      reason: `A ${source} on floor ${run.floorIndex + 1}.`,
+      key: t('hud.key'),
+      objectPlan: t('hud.objectPlan'),
+      enemyPlan: t('hud.enemyPlan'),
     };
   },
-  resultStats: {
-    artifacts: 'Artifacts',
-    alarm: 'Alarm',
-    floor: 'Floor',
+
+  get intro() {
+    return t('status.intro');
   },
-  newHeist: 'New heist',
-  newHeistLabel: 'Start a new heist',
-  viewBoard: 'View board',
-  bootError: 'Could not start the heist.',
+  get mark() {
+    return t('status.mark');
+  },
+  get clear() {
+    return t('status.clear');
+  },
+  get alreadyOpen() {
+    return t('status.alreadyOpen');
+  },
+  empty: (count) => nearby(count),
+
+  guard: (alarm, max) =>
+    t('status.guard', { delta: GUARD_ALARM, alarm, max }),
+  camera: (alarm, max) =>
+    t('status.camera', { delta: CAMERA_ALARM, alarm, max }),
+  lost: (max) => t('status.lost', { max }),
+  get keyFound() {
+    return t('status.keyFound');
+  },
+  planFound: (type) =>
+    type === PLAN_TYPE.GUARD
+      ? t('status.planEnemy')
+      : t('status.planObject'),
+  get safeLocked() {
+    return t('status.safeLocked');
+  },
+  artifact: (event) => {
+    const params = {
+      floorCount: event.floorArtifacts,
+      floorTarget: event.floorArtifactTarget,
+      total: event.artifacts,
+      target: event.artifactTarget,
+    };
+    const base = event.keyUsed
+      ? t('status.artifactKeyUsed', params)
+      : t('status.artifact', params);
+    return event.floorComplete
+      ? `${base}${t('status.exitReadySuffix')}`
+      : base;
+  },
+  exitLocked: (floorArtifacts, target) =>
+    t('status.exitLocked', { count: floorArtifacts, target }),
+  exitFound: (floorArtifacts, target) =>
+    floorArtifacts >= target
+      ? t('status.exitFound')
+      : t('status.exitFoundLocked', { target }),
+  floorAdvance: (floor, total, plans) => {
+    const parts = [];
+    if (plans?.object && plans?.enemy) {
+      parts.push(t('status.plansObjectEnemy'));
+    } else if (plans?.object) {
+      parts.push(t('status.plansObject'));
+    } else if (plans?.enemy) {
+      parts.push(t('status.plansEnemy'));
+    }
+    return [t('status.floorAdvance', { floor, total }), ...parts].join(' ');
+  },
+  get won() {
+    return t('status.won');
+  },
+
+  resultWon: (run) => ({
+    kicker: t('result.wonKicker'),
+    title: t('result.wonTitle'),
+    text: t('result.wonText', {
+      artifacts: run.artifacts,
+      target: run.artifactTarget,
+      alarm: run.alarm,
+      max: run.alarmMax,
+    }),
+  }),
+  resultLost: (run) => ({
+    kicker: t('result.lostKicker'),
+    title: t('result.lostTitle'),
+    text: t('result.lostText', {
+      floor: run.floorIndex + 1,
+      artifacts: run.artifacts,
+      target: run.artifactTarget,
+      alarm: run.alarm,
+      max: run.alarmMax,
+    }),
+    reason: t(
+      run.lossCause === 'camera'
+        ? 'result.lostReasonCamera'
+        : 'result.lostReasonGuard',
+      { floor: run.floorIndex + 1 },
+    ),
+  }),
+  get resultStats() {
+    return {
+      artifacts: t('result.artifacts'),
+      alarm: t('result.alarm'),
+      floor: t('result.floor'),
+    };
+  },
+  get newHeist() {
+    return t('result.newHeist');
+  },
+  get newHeistLabel() {
+    return t('result.newHeistLabel');
+  },
+  get viewBoard() {
+    return t('result.viewBoard');
+  },
+  get bootError() {
+    return t('errors.boot');
+  },
 
   slotDescription: (slot, run) => {
     if (slot === 'key') {
       return run.inventory.key
-        ? 'Key. It opens the locked safe on this floor.'
-        : 'Key slot. Find the key on this floor.';
+        ? t('descriptions.slot.keyFull')
+        : t('descriptions.slot.keyEmpty');
     }
     if (slot === 'objectPlan') {
       return run.inventory.objectPlan
-        ? 'Object plan. On the next floor it opens the key or the exit.'
-        : 'Object plan slot. Find the floor plan on this floor.';
+        ? t('descriptions.slot.objectFull')
+        : t('descriptions.slot.objectEmpty');
     }
     return run.inventory.enemyPlan
-      ? 'Enemy plan. Reveals one guard or camera on the next floor.'
-      : 'Enemy plan slot. Find the guard plan on this floor.';
+      ? t('descriptions.slot.enemyFull')
+      : t('descriptions.slot.enemyEmpty');
   },
 
   cellDescription: (cell, run) => {
     const floor = run.floors[run.floorIndex];
     if (cell.type === CELL.EMPTY) return nearby(cell.adjacent);
 
-    if (cell.type === CELL.GUARD) return 'Guard. Already triggered.';
-    if (cell.type === CELL.CAMERA) return 'Camera. Already triggered.';
+    if (cell.type === CELL.GUARD) {
+      return t('descriptions.cell.guardTriggered');
+    }
+    if (cell.type === CELL.CAMERA) {
+      return t('descriptions.cell.cameraTriggered');
+    }
     if (cell.type === CELL.KEY) {
-      return cell.taken ? 'Key collected. It opens the locked safe on this floor.' : 'Key.';
+      return cell.taken
+        ? t('descriptions.cell.keyCollected')
+        : t('descriptions.cell.key');
     }
     if (cell.type === CELL.PLAN) {
       return cell.planType === PLAN_TYPE.GUARD
-        ? 'Enemy plan. It applies on the next floor.'
-        : 'Object plan. It applies on the next floor.';
+        ? t('descriptions.cell.planEnemy')
+        : t('descriptions.cell.planObject');
     }
     if (cell.type === CELL.ARTIFACT) {
-      return `Artifact collected. ${floor.artifactsTaken}/${ARTIFACTS_PER_FLOOR} this floor.`;
+      return t('descriptions.cell.artifact', {
+        count: floor.artifactsTaken,
+        target: ARTIFACTS_PER_FLOOR,
+      });
     }
     if (cell.type === CELL.SAFE) {
-      if (cell.taken) return 'Empty safe.';
+      if (cell.taken) return t('descriptions.cell.safeEmpty');
       return run.inventory.key
-        ? 'Safe. Tap to open it and take the artifact.'
-        : 'Locked safe. Find the key on this floor.';
+        ? t('descriptions.cell.safeReady')
+        : t('descriptions.cell.safeLocked');
     }
-    if (cell.type === CELL.ENTRY) return 'Floor entrance.';
+    if (cell.type === CELL.ENTRY) return t('descriptions.cell.entry');
     if (cell.type === CELL.EXIT) {
       return floor.artifactsTaken >= ARTIFACTS_PER_FLOOR
-        ? 'Exit ready. Tap to leave.'
-        : `Exit locked. ${floor.artifactsTaken}/${ARTIFACTS_PER_FLOOR} artifacts.`;
+        ? t('descriptions.cell.exitReady')
+        : t('descriptions.cell.exitLocked', {
+            count: floor.artifactsTaken,
+            target: ARTIFACTS_PER_FLOOR,
+          });
     }
     return '';
   },
 
-  cellLabel: ({ row, col, cell, run, actionable }) => {
-    const base = `Row ${row + 1}, column ${col + 1}`;
+  cellLabel: ({ row, col, cell, actionable }) => {
+    const base = t('aria.row', { row: row + 1, col: col + 1 });
     if (!cell.revealed) {
-      return `${base}, hidden${cell.marked ? ', marked' : ''}`;
+      return `${base}, ${t('aria.hidden')}${
+        cell.marked ? `, ${t('aria.marked')}` : ''
+      }`;
     }
     if (cell.type === CELL.EMPTY) {
-      return `${base}, open, ${cell.adjacent} threats nearby`;
+      return `${base}, ${t('aria.open')}, ${threatsNearby(cell.adjacent)}`;
     }
     if (cell.type === CELL.GUARD) {
       const planned = cell.revealedByPlan
         ? `, ${threatsNearby(cell.adjacent)}`
         : '';
-      return `${base}, guard${cell.triggered ? ', already triggered' : ', active'}${planned}`;
+      const state = cell.triggered
+        ? t('aria.alreadyTriggeredGuard')
+        : t('aria.activeGuard');
+      return `${base}, ${t('aria.guard')}, ${state}${planned}`;
     }
     if (cell.type === CELL.CAMERA) {
       const planned = cell.revealedByPlan
         ? `, ${threatsNearby(cell.adjacent)}`
         : '';
-      return `${base}, camera${cell.triggered ? ', already triggered' : ', active'}${planned}`;
+      const state = cell.triggered
+        ? t('aria.alreadyTriggeredCamera')
+        : t('aria.activeCamera');
+      return `${base}, ${t('aria.camera')}, ${state}${planned}`;
     }
     if (cell.type === CELL.KEY) {
-      return `${base}, key, ${threatsNearby(cell.adjacent)}`;
+      return `${base}, ${t('aria.key')}, ${threatsNearby(cell.adjacent)}`;
     }
     if (cell.type === CELL.PLAN) {
-      return `${base}, ${planName(cell.planType)}, ${threatsNearby(cell.adjacent)}`;
+      const name =
+        cell.planType === PLAN_TYPE.GUARD
+          ? t('aria.planEnemy')
+          : t('aria.planObject');
+      return `${base}, ${name}, ${threatsNearby(cell.adjacent)}`;
     }
     if (cell.type === CELL.ARTIFACT) {
-      return `${base}, artifact collected, ${threatsNearby(cell.adjacent)}`;
+      return `${base}, ${t('aria.artifactCollected')}, ${threatsNearby(
+        cell.adjacent,
+      )}`;
     }
     if (cell.type === CELL.SAFE) {
       if (cell.taken) {
-        return `${base}, safe, empty, ${threatsNearby(cell.adjacent)}`;
+        return `${base}, ${t('aria.safe')}, ${t('aria.empty')}, ${threatsNearby(
+          cell.adjacent,
+        )}`;
       }
       return actionable
-        ? `${base}, safe, ready to open, ${threatsNearby(cell.adjacent)}`
-        : `${base}, locked safe, key required, ${threatsNearby(cell.adjacent)}`;
+        ? `${base}, ${t('aria.safe')}, ${t('aria.readyToOpen')}, ${threatsNearby(
+            cell.adjacent,
+          )}`
+        : `${base}, ${t('aria.lockedSafe')}, ${t('aria.keyRequired')}, ${threatsNearby(
+            cell.adjacent,
+          )}`;
     }
-    if (cell.type === CELL.ENTRY) return `${base}, entry`;
+    if (cell.type === CELL.ENTRY) return `${base}, ${t('aria.entry')}`;
     if (cell.type === CELL.EXIT) {
-      return `${base}, exit, ${actionable ? 'ready to leave' : 'locked'}`;
+      return `${base}, ${t('aria.exit')}, ${
+        actionable ? t('aria.readyToLeave') : t('aria.locked')
+      }`;
     }
     return base;
   },
 
-  settingsTitle: 'Settings',
-  close: 'Close',
-  sound: 'Sound',
-  ambient: 'Ambient',
-  haptics: 'Haptics',
-  volume: 'Volume',
-  theme: 'Theme',
-  themeSystem: 'System',
-  themeLight: 'Light',
-  themeDark: 'Dark',
-  reduceMotion: 'Reduce motion',
-  motionSystem: 'System',
-  motionOn: 'On',
-  motionOff: 'Off',
-  themeHelper: 'Follows your device unless you choose one.',
-  motionHelper: 'Follows your device unless you choose one.',
-  musicCredit: 'Ambient music: "Ana" provided by mobygratis.',
-  musicStatus: {
-    off: 'Ambient off',
-    loading: 'Ana loading',
-    ready: 'Ana ready',
-    unavailable: 'Ambient unavailable',
+  get settingsTitle() {
+    return t('settings.title');
   },
-  hapticsUnavailable: {
-    short: 'unavailable',
-    ios: 'Haptics are not available on iPhone or iPad in this browser.',
-    androidFirefox: 'Haptics are not available in Android Firefox. Use Chrome.',
-    generic: 'Haptics are not available in this browser.',
+  get close() {
+    return t('settings.close');
   },
-  pause: 'Pause',
-  paused: 'Paused',
-  pauseBody: 'The heist is paused. Resume when you are ready.',
-  pauseMeta: (run) => `Floor ${run.floorIndex + 1}/${run.floors.length}`,
-  resume: 'Resume',
-  home: 'Home',
-  restart: 'Restart',
-  howToPlayTitle: 'How to play',
-  howToPlayIntro: 'Find the key, open the vault, then reach the exit.',
-  howToPlaySteps: [
-    'Tap a floor tile to open it. Hold to clear a mark.',
-    'Collect three artifacts on each floor to unlock the exit.',
-    'The alarm rises on noise. Plans and objects help you find the way.',
-  ],
-  confirmRestart: {
-    title: 'Restart this heist?',
-    text: 'Current progress will be lost.',
-    ok: 'Restart',
+  get sound() {
+    return t('settings.sound');
   },
-  confirmNewRun: {
-    title: 'Start a new heist?',
-    text: 'Current run will be lost.',
-    ok: 'New heist',
+  get ambient() {
+    return t('settings.ambient');
   },
-  confirmExit: {
-    title: 'Leave to home?',
-    text: 'Current progress will be lost.',
-    ok: 'Exit',
+  get haptics() {
+    return t('settings.haptics');
   },
-  cancel: 'Cancel',
-  footerNoAccount: 'No account. No ads. No analytics.',
-  footerOffline: 'Works offline after the first load.',
-  footerVersion: (build) => `Version ${VERSION}+${build}`,
-  homeVersion: (build) => `v${VERSION}+${build}`,
-  footerSaved: 'Settings are saved on this device.',
+  get volume() {
+    return t('settings.volume');
+  },
+  get theme() {
+    return t('settings.theme');
+  },
+  get themeSystem() {
+    return t('settings.themeSystem');
+  },
+  get themeLight() {
+    return t('settings.themeLight');
+  },
+  get themeDark() {
+    return t('settings.themeDark');
+  },
+  get reduceMotion() {
+    return t('settings.reduceMotion');
+  },
+  get motionSystem() {
+    return t('settings.motionSystem');
+  },
+  get motionOn() {
+    return t('settings.motionOn');
+  },
+  get motionOff() {
+    return t('settings.motionOff');
+  },
+  get themeHelper() {
+    return t('settings.themeHelper');
+  },
+  get motionHelper() {
+    return t('settings.motionHelper');
+  },
+  get musicCredit() {
+    return t('settings.musicCredit');
+  },
+  get musicStatus() {
+    return {
+      off: t('settings.musicOff'),
+      loading: t('settings.musicLoading'),
+      ready: t('settings.musicReady'),
+      unavailable: t('settings.musicUnavailable'),
+    };
+  },
+  get hapticsUnavailable() {
+    return {
+      short: t('settings.hapticsUnavailableShort'),
+      ios: t('settings.hapticsIos'),
+      androidFirefox: t('settings.hapticsAndroidFirefox'),
+      generic: t('settings.hapticsGeneric'),
+    };
+  },
+  get pause() {
+    return t('hud.pause');
+  },
+  get paused() {
+    return t('pause.title');
+  },
+  get pauseBody() {
+    return t('pause.body');
+  },
+  pauseMeta: (run) =>
+    t('pause.meta', {
+      floor: run.floorIndex + 1,
+      total: run.floors.length,
+    }),
+  get resume() {
+    return t('pause.resume');
+  },
+  get home() {
+    return t('pause.home');
+  },
+  get restart() {
+    return t('pause.restart');
+  },
+  get howToPlayTitle() {
+    return t('how.title');
+  },
+  get howToPlayIntro() {
+    return t('how.intro');
+  },
+  get howToPlaySteps() {
+    return [
+      t('how.steps.0'),
+      t('how.steps.1'),
+      t('how.steps.2'),
+    ];
+  },
+  get confirmRestart() {
+    return {
+      title: t('confirm.restartTitle'),
+      text: t('confirm.restartText'),
+      ok: t('confirm.restartOk'),
+    };
+  },
+  get confirmNewRun() {
+    return {
+      title: t('confirm.newTitle'),
+      text: t('confirm.newText'),
+      ok: t('confirm.newOk'),
+    };
+  },
+  get confirmExit() {
+    return {
+      title: t('confirm.exitTitle'),
+      text: t('confirm.exitText'),
+      ok: t('confirm.exitOk'),
+    };
+  },
+  get cancel() {
+    return t('confirm.cancel');
+  },
+  get footerNoAccount() {
+    return t('footer.noAccount');
+  },
+  get footerOffline() {
+    return t('footer.offline');
+  },
+  footerVersion: (build) =>
+    t('footer.version', { version: VERSION, build }),
+  homeVersion: (build) =>
+    t('footer.homeVersion', { version: VERSION, build }),
+  get footerSaved() {
+    return t('footer.saved');
+  },
 });

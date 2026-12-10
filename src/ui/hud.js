@@ -38,7 +38,6 @@ export function createHud(root, { onPause, onSlot } = {}) {
 
   const slots = ['key', 'objectPlan', 'enemyPlan'];
   for (const slot of slots) {
-    refs.labels[slot].textContent = COPY.slotLabels[slot];
     const icon = createIcon(
       slot === 'objectPlan' ? 'objectPlan' : slot === 'enemyPlan' ? 'enemyPlan' : 'key',
       'ds-icon',
@@ -47,12 +46,21 @@ export function createHud(root, { onPause, onSlot } = {}) {
     refs.slots[slot].addEventListener('click', () => onSlot?.(slot));
   }
 
-  refs.pause.setAttribute('aria-label', COPY.pause);
+  let lastRun = null;
+
+  function applyLabels({ intro = false } = {}) {
+    for (const slot of slots) {
+      refs.labels[slot].textContent = COPY.slotLabels[slot];
+    }
+    refs.pause.setAttribute('aria-label', COPY.pause);
+    refs.floorLabel.textContent = COPY.floorLabel;
+    refs.alarmLabel.textContent = COPY.alarmLabel;
+    refs.artifactLabel.textContent = COPY.artifactLabel;
+    if (intro) refs.notice.textContent = COPY.intro;
+  }
+
+  applyLabels({ intro: true });
   refs.pause.addEventListener('click', () => onPause?.());
-  refs.floorLabel.textContent = COPY.floorLabel;
-  refs.alarmLabel.textContent = COPY.alarmLabel;
-  refs.artifactLabel.textContent = COPY.artifactLabel;
-  refs.notice.textContent = COPY.intro;
 
   const timers = new Map();
   let alarmPulseTimer = null;
@@ -75,6 +83,7 @@ export function createHud(root, { onPause, onSlot } = {}) {
   }
 
   function update(run) {
+    lastRun = run;
     const sameRun = previousSeed === run.seed;
     const floor = run.floors[run.floorIndex];
     const floorValue = COPY.floorValue(
@@ -141,5 +150,10 @@ export function createHud(root, { onPause, onSlot } = {}) {
     }, profile.duration + 20);
   }
 
-  return { update, say, holdSlot, pulseAlarm };
+  function refresh() {
+    applyLabels();
+    if (lastRun) update(lastRun);
+  }
+
+  return { update, say, holdSlot, pulseAlarm, refresh };
 }
