@@ -102,6 +102,7 @@ export function createApp(root) {
   const confirmText = root.querySelector('#confirm-text');
   const confirmOk = root.querySelector('#confirm-ok');
   const confirmCancel = root.querySelector('#confirm-cancel');
+  const resultReturn = root.querySelector('#result-return');
 
   let run = null;
   let savedRun = loadRun();
@@ -179,10 +180,14 @@ export function createApp(root) {
     },
     onView: () => {
       playCue(CUE.resultOpen);
-      if (run) board.focusIndex(currentFloor(run).entryIndex);
       updateAmbient();
+      requestAnimationFrame(() => {
+        if (!resultReturn.hidden) resultReturn.focus({ preventScroll: true });
+        else if (run) board.focusIndex(currentFloor(run).entryIndex);
+      });
     },
   });
+  resultReturn.addEventListener('click', showResultSheet);
   const hud = createHud(root, {
     onPause: () => {
       if (animating) return;
@@ -229,7 +234,8 @@ export function createApp(root) {
     setText(root, '#settings-title', COPY.settingsTitle);
     setText(root, '#settings-done', COPY.close);
     setText(root, '#how-title', COPY.howToPlayTitle);
-    setText(root, '#how-intro', COPY.howToPlayIntro);
+    const howBody = root.querySelector('#how-body');
+    if (howBody) howBody.innerHTML = COPY.howToPlayBody;
     setText(root, '#how-done', COPY.close);
     for (const selector of ['#settings-close', '#how-close', '#confirm-close']) {
       root.querySelector(selector)?.setAttribute('aria-label', COPY.close);
@@ -273,17 +279,6 @@ export function createApp(root) {
       button.textContent = segmentedLabels[key]?.[value] ?? value;
     }
 
-    const howSteps = root.querySelector('#how-steps');
-    if (howSteps) {
-      howSteps.replaceChildren(
-        ...COPY.howToPlaySteps.map((step) => {
-          const item = document.createElement('li');
-          item.textContent = step;
-          return item;
-        }),
-      );
-    }
-
     setText(root, '#pause-title', COPY.paused);
     setText(root, '#pause-body', COPY.pauseBody);
     setText(root, '#pause-resume', COPY.resume);
@@ -292,6 +287,8 @@ export function createApp(root) {
     setText(root, '#pause-settings', COPY.settings);
     setText(root, '#pause-how', COPY.howToPlay);
     root.querySelector('#game-pause')?.setAttribute('aria-label', COPY.pause);
+    setText(root, '#result-return', COPY.backToResult);
+    resultReturn?.setAttribute('aria-label', COPY.backToResult);
     setText(root, '#confirm-cancel', COPY.cancel);
 
     resultView.refresh();
@@ -877,7 +874,7 @@ export function createApp(root) {
 
   function openPause({ focus = true } = {}) {
     if (pauseDialog.open) return;
-    if (!run || run.phase !== PHASE.PLAYING || gameScreen.hidden) return;
+    if (!run || gameScreen.hidden || resultView.isOpen()) return;
     persistRun();
     paused = true;
     if (pauseReturnFocus === null) {
@@ -967,6 +964,26 @@ export function createApp(root) {
     return false;
   }
 
+  /**
+   * While the result sheet is dismissed after a win or a loss, the board is
+   * read-only. Offer one explicit way back instead of leaving the screen inert.
+   */
+  function syncResultReturn() {
+    resultReturn.hidden = !(
+      run &&
+      run.phase !== PHASE.PLAYING &&
+      !gameScreen.hidden &&
+      !resultView.isOpen()
+    );
+  }
+
+  function showResultSheet() {
+    if (!run || run.phase === PHASE.PLAYING || gameScreen.hidden) return;
+    playCue(CUE.backToResult);
+    resultView.show(run);
+    updateAmbient();
+  }
+
   function updateAmbient() {
     const playing = Boolean(
       run &&
@@ -982,6 +999,7 @@ export function createApp(root) {
     // Pause suspends the alarm/tension layers without losing the run's alarm;
     // resuming restores the current level.
     feedback.setAlarm(paused ? 0 : (run?.alarm ?? 0));
+    syncResultReturn();
   }
 
   function checkAlarmThresholds(event) {

@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1c1b18" media="(prefers-color-scheme: dark)">
   <meta name="description" content="A quiet heist. Floors, keys and a safe, taken in order. Offline, no accounts, no noise.">
   <meta name="app-env" content="production">
-  <meta name="app-build" content="e1d7a304de">
+  <meta name="app-build" content="1b06175c6b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="A Quiet Heist">
@@ -166,6 +166,8 @@
       <main class="field" data-ds-animate>
         <div id="grid" class="ds-grid" role="group" data-ds-fit="fill" data-ds-separators="gap" data-ds-cols="12"></div>
       </main>
+
+      <button id="result-return" class="ds-button ds-button--secondary ds-result-return" type="button" hidden></button>
     </section>
   </div>
 
@@ -288,10 +290,7 @@
           <svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </header>
-      <div class="ds-dialog__body">
-        <p id="how-intro" class="ds-dialog__text"></p>
-        <ul id="how-steps" class="how-to__steps"></ul>
-      </div>
+      <div id="how-body" class="ds-dialog__body ds-prose"></div>
       <footer class="ds-dialog__footer">
         <button id="how-done" class="ds-button ds-button--secondary ds-button--block" type="button"></button>
       </footer>

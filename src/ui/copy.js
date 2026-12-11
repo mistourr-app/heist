@@ -217,6 +217,9 @@ export const COPY = Object.freeze({
   get viewBoard() {
     return t('result.viewBoard');
   },
+  get backToResult() {
+    return t('result.backToResult');
+  },
   get bootError() {
     return t('errors.boot');
   },
@@ -440,15 +443,8 @@ export const COPY = Object.freeze({
   get howToPlayTitle() {
     return t('how.title');
   },
-  get howToPlayIntro() {
-    return t('how.intro');
-  },
-  get howToPlaySteps() {
-    return [
-      t('how.steps.0'),
-      t('how.steps.1'),
-      t('how.steps.2'),
-    ];
+  get howToPlayBody() {
+    return t('how.body');
   },
   get confirmRestart() {
     return {

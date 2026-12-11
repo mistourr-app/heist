@@ -46,6 +46,16 @@
   overflow: hidden;
 }
 
+/* Viewing the inert board after a finished run: one clear way back to the
+   result sheet. Hidden during play, when the sheet is open or on Home. */
+#result-return {
+  width: 100%;
+}
+
+#result-return[hidden] {
+  display: none;
+}
+
 .field::after {
   content: "";
   position: absolute;

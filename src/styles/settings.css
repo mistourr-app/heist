@@ -27,20 +27,6 @@
   gap: var(--ds-space-2);
 }
 
-.how-to__steps {
-  display: grid;
-  gap: var(--ds-space-3);
-  margin: var(--ds-space-3) 0 0;
-  padding-left: var(--ds-space-4);
-  color: var(--ds-text-secondary);
-  font-size: var(--ds-font-size-md);
-  line-height: var(--ds-font-line-text);
-}
-
-.how-to__steps li::marker {
-  color: var(--ds-text-muted);
-}
-
 @media (max-width: 300px) {
   .settings-actions {
     grid-template-columns: minmax(0, 1fr);
