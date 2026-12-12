@@ -1,12 +1,12 @@
 /**
- * Casing - Russian copy.
+ * A Quiet Heist - Russian copy.
  *
  * Calm, neutral Russian: no exclamation marks, no emoji, no gendered forms for
- * the player. Brand marks (Casing, Safehouse) stay in English.
+ * the player. Brand marks (A Quiet Heist, Safehouse) stay in English.
  */
 
 export const BRAND = Object.freeze({
-  name: 'Casing',
+  name: 'A Quiet Heist',
   kicker: 'A QUIET',
   wordmark: 'HEIST',
   tagline: 'One floor at a time.',
@@ -18,7 +18,7 @@ export const ru = {
   brand: BRAND,
 
   meta: {
-    title: 'Casing — тихая кража',
+    title: 'A Quiet Heist — тихая кража',
     description:
       'Тихая кража. Этажи, ключи и сейф — по порядку. Офлайн, без аккаунтов, без шума.',
   },

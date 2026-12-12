@@ -1,12 +1,12 @@
 /**
- * Casing - English copy.
+ * A Quiet Heist - English copy.
  *
  * Every player-visible string and accessible name lives here. Brand marks stay
  * identical in every locale; the brand is never translated.
  */
 
 export const BRAND = Object.freeze({
-  name: 'Casing',
+  name: 'A Quiet Heist',
   kicker: 'A QUIET',
   wordmark: 'HEIST',
   tagline: 'One floor at a time.',
