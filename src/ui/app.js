@@ -680,40 +680,88 @@ export function createApp(root) {
   }
 
   function messageFor(event) {
+    let message = null;
     switch (event.type) {
       case EVENT.MARK:
-        return COPY.mark;
+        message = COPY.mark;
+        break;
       case EVENT.CLEAR:
-        return COPY.clear;
+        message = COPY.clear;
+        break;
       case EVENT.OPEN_EMPTY:
-        return COPY.empty(event.adjacent);
+        message = COPY.empty(event.adjacent);
+        break;
       case EVENT.GUARD:
-        return COPY.guard(event.alarm, run.alarmMax);
+        if (event.zoneDelta > 0) {
+          return COPY.guardZone(event.alarm, run.alarmMax, event.delta);
+        }
+        message = COPY.guard(event.alarm, run.alarmMax);
+        break;
       case EVENT.CAMERA:
-        return COPY.camera(event.alarm, run.alarmMax);
+        if (event.cameraZone === 'live') {
+          if (event.zoneDelta > 0) {
+            return COPY.cameraLiveZone(
+              event.alarm,
+              run.alarmMax,
+              event.zoneDelta,
+            );
+          }
+          message = COPY.cameraLive(event.alarm, run.alarmMax);
+        } else if (event.cameraZone === 'spent') {
+          message = COPY.cameraSpent(event.alarm, run.alarmMax);
+        } else {
+          message = COPY.camera(event.alarm, run.alarmMax);
+        }
+        break;
       case EVENT.LOST:
-        return COPY.lost(run.alarmMax);
+        message = COPY.lost(run.alarmMax);
+        break;
+      case EVENT.BREAKER:
+        message = COPY.breaker(event.alarm ?? run.alarm, run.alarmMax);
+        break;
       case EVENT.KEY_FOUND:
-        return COPY.keyFound;
+        message = COPY.keyFound;
+        break;
       case EVENT.PLAN_FOUND:
-        return COPY.planFound(event.planType);
+        message = COPY.planFound(event.planType);
+        break;
       case EVENT.SAFE_LOCKED:
-        return COPY.safeLocked;
+        message = COPY.safeLocked;
+        break;
       case EVENT.ARTIFACT:
-        return COPY.artifact(event);
+        message = COPY.artifact(event);
+        break;
       case EVENT.EXIT_FOUND:
-        return COPY.exitFound(event.floorArtifacts, event.floorArtifactTarget);
+        message = COPY.exitFound(event.floorArtifacts, event.floorArtifactTarget);
+        break;
       case EVENT.EXIT_LOCKED:
-        return COPY.exitLocked(event.floorArtifacts, event.floorArtifactTarget);
+        message = COPY.exitLocked(event.floorArtifacts, event.floorArtifactTarget);
+        break;
       case EVENT.FLOOR_ADVANCE:
-        return COPY.floorAdvance(event.floor, event.floorCount, event.plansApplied);
+        message = COPY.floorAdvance(event.floor, event.floorCount, event.plansApplied);
+        break;
       case EVENT.WON:
-        return COPY.won;
+        message = COPY.won;
+        break;
       case EVENT.ALREADY_OPEN:
-        return COPY.alreadyOpen;
+        message = COPY.alreadyOpen;
+        break;
       default:
         return null;
     }
+    if (
+      message &&
+      event.zoneDelta > 0 &&
+      event.type !== EVENT.LOST &&
+      event.type !== EVENT.CAMERA
+    ) {
+      return `${message}${COPY.zoneSuffix(
+        event.alarm ?? run.alarm,
+        run.alarmMax,
+        event.zoneDelta,
+      )}`;
+    }
+    return message;
   }
 
   function syncMusicStatus(state = feedback.getState()) {
@@ -1003,7 +1051,16 @@ export function createApp(root) {
   }
 
   function checkAlarmThresholds(event) {
-    if (!event || (event.type !== EVENT.GUARD && event.type !== EVENT.CAMERA)) {
+    if (!event) return;
+    const zoneAddsAlarm = event.zoneDelta > 0;
+    if (
+      event.type !== EVENT.GUARD &&
+      event.type !== EVENT.CAMERA &&
+      !zoneAddsAlarm
+    ) {
+      return;
+    }
+    if (event.type === EVENT.CAMERA && event.delta === 0) {
       return;
     }
     for (const [level, cue] of [
@@ -1059,10 +1116,15 @@ export function createApp(root) {
     if (outcome.event) {
       const message = messageFor(outcome.event);
       if (message) hud.say(message);
-      if (outcome.event.type === EVENT.GUARD) alarmFeedback('guard');
-      else if (outcome.event.type === EVENT.CAMERA) alarmFeedback('camera');
-      else if (outcome.event.type === EVENT.LOST) {
+      if (outcome.event.type === EVENT.GUARD) {
+        alarmFeedback('guard');
+        if (outcome.event.zoneDelta > 0) alarmFeedback('camera');
+      } else if (outcome.event.type === EVENT.CAMERA) {
+        if (outcome.event.delta !== 0) alarmFeedback('camera');
+      } else if (outcome.event.type === EVENT.LOST) {
         alarmFeedback(outcome.event.source === 'camera' ? 'camera' : 'guard');
+      } else if (outcome.event.zoneDelta > 0) {
+        alarmFeedback('camera');
       }
       eventFeedback(outcome.event);
       checkAlarmThresholds(outcome.event);

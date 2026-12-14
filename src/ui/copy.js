@@ -128,6 +128,19 @@ export const COPY = Object.freeze({
     t('status.guard', { delta: GUARD_ALARM, alarm, max }),
   camera: (alarm, max) =>
     t('status.camera', { delta: CAMERA_ALARM, alarm, max }),
+  cameraLive: (alarm, max) =>
+    t('status.cameraLive', { alarm, max }),
+  cameraLiveZone: (alarm, max, delta) =>
+    t('status.cameraLiveZone', { delta, alarm, max }),
+  cameraSpent: (alarm, max) =>
+    t('status.cameraSpent', { alarm, max }),
+  cameraZone: (alarm, max, delta) =>
+    t('status.cameraZone', { delta, alarm, max }),
+  guardZone: (alarm, max, delta) =>
+    t('status.guardZone', { delta, alarm, max }),
+  breaker: (alarm, max) => t('status.breaker', { alarm, max }),
+  zoneSuffix: (alarm, max, delta) =>
+    t('status.zoneSuffix', { delta, alarm, max }),
   lost: (max) => t('status.lost', { max }),
   get keyFound() {
     return t('status.keyFound');
@@ -248,12 +261,17 @@ export const COPY = Object.freeze({
       return t('descriptions.cell.guardTriggered');
     }
     if (cell.type === CELL.CAMERA) {
+      if (cell.zone === 'live') return t('descriptions.cell.cameraLive');
+      if (cell.zone === 'spent') return t('descriptions.cell.cameraSpent');
       return t('descriptions.cell.cameraTriggered');
     }
     if (cell.type === CELL.KEY) {
       return cell.taken
         ? t('descriptions.cell.keyCollected')
         : t('descriptions.cell.key');
+    }
+    if (cell.type === CELL.BREAKER) {
+      return t('descriptions.cell.breaker');
     }
     if (cell.type === CELL.PLAN) {
       return cell.planType === PLAN_TYPE.GUARD
@@ -284,12 +302,12 @@ export const COPY = Object.freeze({
     return '';
   },
 
-  cellLabel: ({ row, col, cell, actionable }) => {
+  cellLabel: ({ row, col, cell, actionable, inCameraZone = false }) => {
     const base = t('aria.row', { row: row + 1, col: col + 1 });
     if (!cell.revealed) {
       return `${base}, ${t('aria.hidden')}${
         cell.marked ? `, ${t('aria.marked')}` : ''
-      }`;
+      }${inCameraZone ? `, ${t('aria.inCameraZone')}` : ''}`;
     }
     if (cell.type === CELL.EMPTY) {
       return `${base}, ${t('aria.open')}, ${threatsNearby(cell.adjacent)}`;
@@ -310,10 +328,21 @@ export const COPY = Object.freeze({
       const state = cell.triggered
         ? t('aria.alreadyTriggeredCamera')
         : t('aria.activeCamera');
-      return `${base}, ${t('aria.camera')}, ${state}${planned}`;
+      const zone =
+        cell.zone === 'live'
+          ? `, ${t('aria.cameraZoneLive')}`
+          : cell.zone === 'spent'
+            ? `, ${t('aria.cameraZoneSpent')}`
+            : '';
+      return `${base}, ${t('aria.camera')}, ${state}${zone}${planned}`;
     }
     if (cell.type === CELL.KEY) {
       return `${base}, ${t('aria.key')}, ${threatsNearby(cell.adjacent)}`;
+    }
+    if (cell.type === CELL.BREAKER) {
+      return `${base}, ${t('aria.breaker')}, ${t('aria.breakerOff')}, ${threatsNearby(
+        cell.adjacent,
+      )}`;
     }
     if (cell.type === CELL.PLAN) {
       const name =

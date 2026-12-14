@@ -3,7 +3,7 @@
  */
 
 import { ARTIFACTS_PER_FLOOR, CELL, PHASE } from './constants.js';
-import { colOf, rowOf } from './geometry.js';
+import { colOf, neighbors, rowOf } from './geometry.js';
 
 export function currentFloor(run) {
   return run.floors[run.floorIndex];
@@ -36,9 +36,31 @@ export function status(run) {
     objectPlanFound: run.inventory.objectPlan,
     enemyPlanFound: run.inventory.enemyPlan,
     lossCause: run.lossCause,
+    camerasOff: floor.neutralized === true,
     marked,
     opened,
   };
+}
+
+/**
+ * True when a hidden cell sits in the live 8-neighbour zone of a revealed
+ * camera.
+ */
+export function inCameraZone(run, index) {
+  if (!run) return false;
+  if (!Number.isInteger(index) || index < 0) return false;
+  const floor = currentFloor(run);
+  if (floor.neutralized === true) return false;
+  const cell = floor.cells[index];
+  if (!cell || cell.revealed) return false;
+  return neighbors(index, floor.cols, floor.rows).some((neighbour) => {
+    const around = floor.cells[neighbour];
+    return (
+      around.type === CELL.CAMERA &&
+      around.revealed &&
+      around.zone === 'live'
+    );
+  });
 }
 
 /**
@@ -87,6 +109,8 @@ export function cellView(run, index) {
     taken: cell.taken,
     triggered: cell.triggered,
     revealedByPlan: cell.revealedByPlan,
+    zone: cell.zone ?? null,
+    inCameraZone: inCameraZone(run, index),
     adjacent: cell.adjacent,
     actionable: actionableFor(run, index),
     number:
@@ -97,7 +121,8 @@ export function cellView(run, index) {
         cell.type === CELL.KEY ||
         cell.type === CELL.ARTIFACT ||
         cell.type === CELL.SAFE ||
-        cell.type === CELL.PLAN)
+        cell.type === CELL.PLAN ||
+        cell.type === CELL.BREAKER)
         ? cell.adjacent
         : null,
   };

@@ -29,6 +29,10 @@
   --cell-color: var(--exit-green);
 }
 
+#grid .is-breaker {
+  --cell-color: var(--cell-ink);
+}
+
 /* Passive: paper cell, semantic glyph. Active: semantic fill, paper glyph. */
 #grid .is-passive {
   --ds-cell-fg: var(--cell-color);
@@ -72,4 +76,53 @@
    instead of changing DS cell padding. */
 #grid[data-layout="fill"] .has-corner .ds-cell__value {
   transform: translate(4px, 4px);
+}
+
+/* Experimental V1 camera zone. The markers are shapes (diamond, ring, dot,
+   slash), never colour alone, and sit in pseudo-elements so grid geometry is
+   unchanged. */
+#grid .ds-cell.is-camera-zone::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--enemy-red);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+#grid .ds-cell.is-zone-live {
+  box-shadow: inset 0 0 0 1px var(--enemy-red);
+}
+
+#grid .ds-cell.is-zone-live::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--enemy-red);
+  pointer-events: none;
+}
+
+#grid .ds-cell.is-zone-spent {
+  --ds-cell-fg: var(--ds-cell-note);
+  box-shadow: inset 0 0 0 1px var(--ds-cell-note);
+}
+
+#grid .ds-cell.is-zone-spent::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 68%;
+  height: 1px;
+  background: var(--enemy-red);
+  transform: translate(-50%, -50%) rotate(-45deg);
+  pointer-events: none;
 }

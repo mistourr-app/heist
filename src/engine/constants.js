@@ -51,6 +51,7 @@ export const CELL = Object.freeze({
   ARTIFACT: 'artifact',
   GUARD: 'guard',
   CAMERA: 'camera',
+  BREAKER: 'breaker',
 });
 
 export const THREAT_TYPES = Object.freeze(new Set([CELL.GUARD, CELL.CAMERA]));
@@ -59,6 +60,9 @@ export const PLAN_TYPE = Object.freeze({
   FLOOR: 'floor',
   GUARD: 'guard',
 });
+
+/** Floors that carry one breaker cell (F2 = 1, F3 = 2). */
+export const BREAKER_FLOORS = Object.freeze([1, 2]);
 
 export const PLAN_SLOT = Object.freeze({
   OBJECT: 'object',
@@ -84,6 +88,7 @@ export const EVENT = Object.freeze({
   ARTIFACT: 'artifact',
   EXIT_FOUND: 'exit-found',
   EXIT_LOCKED: 'exit-locked',
+  BREAKER: 'breaker',
   FLOOR_ADVANCE: 'floor-advance',
   WON: 'won',
   ALREADY_OPEN: 'already-open',

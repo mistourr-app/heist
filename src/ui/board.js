@@ -1,5 +1,9 @@
 import { CELL, PHASE, PLAN_TYPE } from '../engine/constants.js';
-import { actionableFor, currentFloor } from '../engine/selectors.js';
+import {
+  actionableFor,
+  currentFloor,
+  inCameraZone,
+} from '../engine/selectors.js';
 import { COPY } from './copy.js';
 import { createIcon } from './icons.js';
 
@@ -17,6 +21,7 @@ const ICON_FOR_TYPE = {
   [CELL.ENTRY]: 'entry',
   [CELL.EXIT]: 'exit',
   [CELL.SAFE]: 'safe',
+  [CELL.BREAKER]: 'breaker',
 };
 
 const CORNER_NUMBER_TYPES = new Set([
@@ -26,6 +31,7 @@ const CORNER_NUMBER_TYPES = new Set([
   CELL.ARTIFACT,
   CELL.SAFE,
   CELL.PLAN,
+  CELL.BREAKER,
 ]);
 
 function showsCornerNumber(cell) {
@@ -147,17 +153,22 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     const floor = currentFloor(run);
     const open = cell.revealed;
     const actionable = open && actionableFor(run, index);
+    const zoneMarked = !open && inCameraZone(run, index);
     const value = button.children[0];
     const corner = button.children[1];
 
     button.className = open ? 'ds-cell is-open' : 'ds-cell is-hidden';
     button.classList.toggle('is-marked', cell.marked);
+    button.classList.toggle('is-camera-zone', zoneMarked);
     value.className = 'ds-cell__value';
     corner.textContent = '';
     corner.hidden = true;
 
     if (open) {
       button.classList.add(`is-${cell.type}`);
+      if (cell.type === CELL.CAMERA && cell.zone) {
+        button.classList.add(`is-zone-${cell.zone}`);
+      }
       if (cell.type === CELL.EMPTY) {
         setIcon(button, value, null);
         value.textContent = String(cell.adjacent);
@@ -188,6 +199,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
         cell,
         run,
         actionable,
+        inCameraZone: zoneMarked,
       }),
     );
   }

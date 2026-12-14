@@ -11,6 +11,7 @@
 
 import {
   ARTIFACTS_PER_FLOOR,
+  BREAKER_FLOORS,
   CAMERA_ALARM,
   CELL,
   GUARD_ALARM,
@@ -30,6 +31,7 @@ const NUMBERED_TYPES = new Set([
   CELL.ARTIFACT,
   CELL.SAFE,
   CELL.PLAN,
+  CELL.BREAKER,
 ]);
 
 /**
@@ -255,6 +257,23 @@ export function generateFloor({
     }
   }
 
+  // V1.1 breaker: placed after threats and numbers, from a separate RNG so
+  // threat positions, numbers and item indices stay untouched. F2/F3 only.
+  let breakerIndex = null;
+  if (BREAKER_FLOORS.includes(floorIndex)) {
+    const emptyIndexes = allIndexes(cols, rows).filter(
+      (index) => cells[index].type === CELL.EMPTY,
+    );
+    const breakerRng = mulberry32(
+      hashSeed(`casing:breaker:${cols}x${rows}:${seed >>> 0}:f${floorIndex}`),
+    );
+    breakerIndex = pick(breakerRng, emptyIndexes);
+    if (breakerIndex !== null) {
+      cells[breakerIndex] = makeCell(CELL.BREAKER);
+      cells[breakerIndex].adjacent = countDanger(cells, breakerIndex, cols, rows);
+    }
+  }
+
   return {
     index: floorIndex,
     cols,
@@ -271,6 +290,8 @@ export function generateFloor({
     guards: guardCount,
     cameras: cameraCount,
     artifactsTaken: 0,
+    breakerIndex,
+    neutralized: false,
   };
 }
 

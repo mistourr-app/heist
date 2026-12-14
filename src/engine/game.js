@@ -23,8 +23,10 @@ import {
   PLAN_TYPE,
   ROWS_MAX,
   ROWS_MIN,
+  CAMERA_ALARM,
 } from './constants.js';
 import { countDanger, generateFloor, threatAlarm } from './floor.js';
+import { neighbors } from './geometry.js';
 import { hashSeed, mulberry32, nextInt } from './rng.js';
 
 /**
@@ -155,8 +157,20 @@ function revealAllCurrent(run) {
 }
 
 function applyThreat(run, index, type) {
-  let next = updateCell(run, index, { ...revealedPatch(), triggered: true });
-  const alarm = Math.min(run.alarmMax, run.alarm + threatAlarm(type));
+  const zoneCamera = type === CELL.CAMERA;
+  const current = floorOf(run).cells[index];
+  const patch = { ...revealedPatch(), triggered: true };
+  if (zoneCamera) {
+    // A plan-revealed camera already carries its zone state; a hidden one
+    // opens live. A spent zone, or a neutralized floor, stays spent.
+    patch.zone =
+      current.zone === 'spent' || floorOf(run).neutralized === true
+        ? 'spent'
+        : 'live';
+  }
+  let next = updateCell(run, index, patch);
+  const ownAlarm = zoneCamera ? 0 : threatAlarm(type);
+  const alarm = Math.min(run.alarmMax, run.alarm + ownAlarm);
   if (alarm >= run.alarmMax) {
     next = revealAllCurrent(next);
     return {
@@ -178,16 +192,96 @@ function applyThreat(run, index, type) {
     };
   }
 
+  const event = {
+    type: type === CELL.CAMERA ? EVENT.CAMERA : EVENT.GUARD,
+    index,
+    alarm,
+    floor: run.floorIndex + 1,
+  };
+  if (zoneCamera) {
+    event.delta = 0;
+    event.cameraZone = patch.zone;
+  }
   return {
     run: { ...next, alarm },
     changed: true,
     reason: null,
-    event: {
-      type: type === CELL.CAMERA ? EVENT.CAMERA : EVENT.GUARD,
-      index,
-      alarm,
-      floor: run.floorIndex + 1,
+    event,
+  };
+}
+
+/**
+ * V1 camera-zone rule: the first hidden cell opened in a live zone adds +10
+ * per live zone and spends those zones. Runs after the opened cell's own
+ * effect.
+ */
+function applyCameraZoneAfterOpen(before, index, outcome, hidden) {
+  if (
+    !outcome.changed ||
+    !hidden ||
+    outcome.event?.type === EVENT.LOST
+  ) {
+    return outcome;
+  }
+  const floor = floorOf(outcome.run);
+  if (floor.neutralized === true) return outcome;
+  const zoneCameras = neighbors(index, floor.cols, floor.rows).filter(
+    (neighbour) => {
+      const cell = floor.cells[neighbour];
+      return (
+        cell.type === CELL.CAMERA &&
+        cell.revealed &&
+        cell.zone === 'live'
+      );
     },
+  );
+  if (zoneCameras.length === 0) return outcome;
+
+  const zoneDelta = zoneCameras.length * CAMERA_ALARM;
+  const alarm = Math.min(outcome.run.alarmMax, outcome.run.alarm + zoneDelta);
+  const cells = floor.cells.slice();
+  for (const cameraIndex of zoneCameras) {
+    cells[cameraIndex] = { ...cells[cameraIndex], zone: 'spent' };
+  }
+  let next = replaceFloor(outcome.run, { ...floor, cells });
+
+  if (alarm >= next.alarmMax) {
+    next = revealAllCurrent({
+      ...next,
+      alarm,
+      phase: PHASE.LOST,
+      lossCause: 'camera',
+    });
+    return {
+      run: next,
+      changed: true,
+      reason: null,
+      event: {
+        type: EVENT.LOST,
+        index,
+        source: 'camera',
+        alarm,
+        floor: outcome.run.floorIndex + 1,
+        zoneDelta,
+        zoneCount: zoneCameras.length,
+        zones: zoneCameras,
+      },
+    };
+  }
+
+  const ownDelta = outcome.run.alarm - before.alarm;
+  const event = {
+    ...outcome.event,
+    alarm,
+    delta: ownDelta + zoneDelta,
+    zoneDelta,
+    zoneCount: zoneCameras.length,
+    zones: zoneCameras,
+  };
+  return {
+    ...outcome,
+    run: { ...next, alarm },
+    event,
   };
 }
 
@@ -230,6 +324,9 @@ function applyPlansToFloor(floor, inventory, seed, fromFloorIndex) {
       revealPlannedCell(cells, target, {
         revealedByPlan: true,
         adjacent: countDanger(cells, target, floor.cols, floor.rows),
+        ...(cells[target].type === CELL.CAMERA
+          ? { zone: floor.neutralized === true ? 'spent' : 'live' }
+          : {}),
       });
     }
   }
@@ -238,7 +335,11 @@ function applyPlansToFloor(floor, inventory, seed, fromFloorIndex) {
 }
 
 /** Build a new three-floor run. */
-export function createRun({ cols = DEFAULT_COLUMNS, rows = DEFAULT_ROWS, seed = 1 } = {}) {
+export function createRun({
+  cols = DEFAULT_COLUMNS,
+  rows = DEFAULT_ROWS,
+  seed = 1,
+} = {}) {
   assertInteger(cols, 'cols', COLUMNS_MIN, COLUMNS_MAX);
   assertInteger(rows, 'rows', ROWS_MIN, ROWS_MAX);
   if (!Number.isFinite(seed) || !Number.isInteger(seed)) {
@@ -390,19 +491,24 @@ export function openCell(run, index) {
   if (cell.type === CELL.EXIT) {
     if (!cell.revealed) {
       const revealed = updateCell(run, index, revealedPatch());
-      return {
-        run: revealed,
-        changed: true,
-        reason: null,
-        event: {
-          type: EVENT.EXIT_FOUND,
-          index,
-          floor: run.floorIndex + 1,
-          floorArtifacts: floor.artifactsTaken,
-          floorArtifactTarget: ARTIFACTS_PER_FLOOR,
-          ready: floor.artifactsTaken >= ARTIFACTS_PER_FLOOR,
+      return applyCameraZoneAfterOpen(
+        run,
+        index,
+        {
+          run: revealed,
+          changed: true,
+          reason: null,
+          event: {
+            type: EVENT.EXIT_FOUND,
+            index,
+            floor: run.floorIndex + 1,
+            floorArtifacts: floor.artifactsTaken,
+            floorArtifactTarget: ARTIFACTS_PER_FLOOR,
+            ready: floor.artifactsTaken >= ARTIFACTS_PER_FLOOR,
+          },
         },
-      };
+        true,
+      );
     }
     return tryExit(run);
   }
@@ -434,20 +540,32 @@ export function openCell(run, index) {
     }
 
     const revealed = updateCell(run, index, revealedPatch());
-    if (run.inventory.key) return takeArtifact(revealed, index, { keyUsed: true });
-    return {
-      run: revealed,
-      changed: true,
-      reason: null,
-      event: {
-        type: EVENT.SAFE_LOCKED,
+    if (run.inventory.key) {
+      return applyCameraZoneAfterOpen(
+        run,
         index,
-        artifacts: run.artifacts,
-        artifactTarget: run.artifactTarget,
-        floorArtifacts: floor.artifactsTaken,
-        floorArtifactTarget: ARTIFACTS_PER_FLOOR,
+        takeArtifact(revealed, index, { keyUsed: true }),
+        true,
+      );
+    }
+    return applyCameraZoneAfterOpen(
+      run,
+      index,
+      {
+        run: revealed,
+        changed: true,
+        reason: null,
+        event: {
+          type: EVENT.SAFE_LOCKED,
+          index,
+          artifacts: run.artifacts,
+          artifactTarget: run.artifactTarget,
+          floorArtifacts: floor.artifactsTaken,
+          floorArtifactTarget: ARTIFACTS_PER_FLOOR,
+        },
       },
-    };
+      true,
+    );
   }
 
   if (cell.type === CELL.ARTIFACT) {
@@ -459,7 +577,12 @@ export function openCell(run, index) {
         event: { type: EVENT.ALREADY_OPEN, index },
       };
     }
-    return takeArtifact(run, index, { keyUsed: false });
+    return applyCameraZoneAfterOpen(
+      run,
+      index,
+      takeArtifact(run, index, { keyUsed: false }),
+      true,
+    );
   }
 
   if (cell.type === CELL.KEY) {
@@ -472,15 +595,20 @@ export function openCell(run, index) {
       };
     }
     const next = updateCell(run, index, { ...revealedPatch(), taken: true });
-    return {
-      run: {
-        ...next,
-        inventory: { ...next.inventory, key: true },
+    return applyCameraZoneAfterOpen(
+      run,
+      index,
+      {
+        run: {
+          ...next,
+          inventory: { ...next.inventory, key: true },
+        },
+        changed: true,
+        reason: null,
+        event: { type: EVENT.KEY_FOUND, index, floor: run.floorIndex + 1 },
       },
-      changed: true,
-      reason: null,
-      event: { type: EVENT.KEY_FOUND, index, floor: run.floorIndex + 1 },
-    };
+      !cell.revealed,
+    );
   }
 
   if (cell.type === CELL.GUARD || cell.type === CELL.CAMERA) {
@@ -492,7 +620,12 @@ export function openCell(run, index) {
         event: { type: EVENT.ALREADY_OPEN, index },
       };
     }
-    return applyThreat(run, index, cell.type);
+    return applyCameraZoneAfterOpen(
+      run,
+      index,
+      applyThreat(run, index, cell.type),
+      !cell.revealed,
+    );
   }
 
   if (cell.revealed) {
@@ -504,42 +637,81 @@ export function openCell(run, index) {
     };
   }
 
-  if (cell.type === CELL.PLAN) {
-    const next = updateCell(run, index, revealedPatch());
-    const slot =
-      cell.planType === PLAN_TYPE.FLOOR ? PLAN_SLOT.OBJECT : PLAN_SLOT.ENEMY;
+  if (cell.type === CELL.BREAKER) {
+    // Breaker resolves before the zone check: it turns every live camera on
+    // the floor spent, so this open never charges a zone and costs 0 alarm.
+    const cells = floor.cells.slice();
+    for (let i = 0; i < cells.length; i += 1) {
+      const around = cells[i];
+      if (around.type === CELL.CAMERA && around.zone === 'live') {
+        cells[i] = { ...around, zone: 'spent' };
+      }
+    }
+    cells[index] = { ...cells[index], ...revealedPatch(), taken: true };
+    const next = replaceFloor(run, {
+      ...floor,
+      cells,
+      neutralized: true,
+    });
     return {
-      run: {
-        ...next,
-        inventory: {
-          ...next.inventory,
-          [slot === PLAN_SLOT.OBJECT ? 'objectPlan' : 'enemyPlan']: true,
-        },
-      },
+      run: next,
       changed: true,
       reason: null,
       event: {
-        type: EVENT.PLAN_FOUND,
+        type: EVENT.BREAKER,
         index,
-        planType: cell.planType,
-        slot,
+        alarm: run.alarm,
         floor: run.floorIndex + 1,
       },
     };
   }
 
-  const next = updateCell(run, index, revealedPatch());
-  return {
-    run: next,
-    changed: true,
-    reason: null,
-    event: {
-      type: EVENT.OPEN_EMPTY,
+  if (cell.type === CELL.PLAN) {
+    const next = updateCell(run, index, revealedPatch());
+    const slot =
+      cell.planType === PLAN_TYPE.FLOOR ? PLAN_SLOT.OBJECT : PLAN_SLOT.ENEMY;
+    return applyCameraZoneAfterOpen(
+      run,
       index,
-      adjacent: cell.adjacent,
-      floor: run.floorIndex + 1,
+      {
+        run: {
+          ...next,
+          inventory: {
+            ...next.inventory,
+            [slot === PLAN_SLOT.OBJECT ? 'objectPlan' : 'enemyPlan']: true,
+          },
+        },
+        changed: true,
+        reason: null,
+        event: {
+          type: EVENT.PLAN_FOUND,
+          index,
+          planType: cell.planType,
+          slot,
+          floor: run.floorIndex + 1,
+        },
+      },
+      true,
+    );
+  }
+
+  const next = updateCell(run, index, revealedPatch());
+  return applyCameraZoneAfterOpen(
+    run,
+    index,
+    {
+      run: next,
+      changed: true,
+      reason: null,
+      event: {
+        type: EVENT.OPEN_EMPTY,
+        index,
+        adjacent: cell.adjacent,
+        floor: run.floorIndex + 1,
+      },
     },
-  };
+    true,
+  );
 }
 
 /**

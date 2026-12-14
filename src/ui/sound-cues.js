@@ -104,7 +104,7 @@ export function planCueFor(planType) {
   return planType === PLAN_TYPE.GUARD ? CUE.enemyPlan : CUE.objectPlan;
 }
 
-export function soundCuesFor(event) {
+function baseCuesFor(event) {
   if (!event) return [];
 
   switch (event.type) {
@@ -118,6 +118,8 @@ export function soundCuesFor(event) {
       return [cue(CUE.guard)];
     case EVENT.CAMERA:
       return [cue(CUE.camera)];
+    case EVENT.BREAKER:
+      return [cue(CUE.safeUnlock)];
     case EVENT.LOST:
       return [cue(CUE.lose)];
     case EVENT.KEY_FOUND:
@@ -144,4 +146,18 @@ export function soundCuesFor(event) {
     default:
       return [];
   }
+}
+
+export function soundCuesFor(event) {
+  const cues = baseCuesFor(event);
+  // A camera zone hit reuses the camera shutter cue after the cell's own cue.
+  if (
+    event &&
+    event.zoneDelta > 0 &&
+    event.type !== EVENT.CAMERA &&
+    event.type !== EVENT.LOST
+  ) {
+    cues.push(cue(CUE.camera));
+  }
+  return cues;
 }

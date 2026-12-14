@@ -58,6 +58,16 @@ function normalizeCell(value) {
   if (typeof value.taken !== 'boolean') return null;
   if (typeof value.triggered !== 'boolean') return null;
   if (typeof value.revealedByPlan !== 'boolean') return null;
+  let zone = value.zone ?? null;
+  if (zone !== null && zone !== 'live' && zone !== 'spent') return null;
+  if (zone !== null && (value.type !== CELL.CAMERA || !value.revealed)) {
+    return null;
+  }
+  // Legacy saves predate camera zones: any camera already open there counts
+  // as spent so it never creates a zone; hidden cameras open live.
+  if (zone === null && value.type === CELL.CAMERA && value.revealed) {
+    zone = 'spent';
+  }
   return {
     type: value.type,
     revealed: value.revealed,
@@ -67,6 +77,7 @@ function normalizeCell(value) {
     taken: value.taken,
     triggered: value.triggered,
     revealedByPlan: value.revealedByPlan,
+    ...(zone !== null ? { zone } : {}),
   };
 }
 
@@ -139,6 +150,16 @@ function normalizeFloor(value, expectedIndex) {
     return null;
   }
 
+  const neutralized = value.neutralized ?? false;
+  if (typeof neutralized !== 'boolean') return null;
+  const breakerIndex = value.breakerIndex ?? null;
+  if (breakerIndex !== null) {
+    if (!isIndex(breakerIndex, total)) return null;
+    if (cells[breakerIndex].type !== CELL.BREAKER) return null;
+  }
+  const hasBreaker = cells.some((cell) => cell.type === CELL.BREAKER);
+  if (breakerIndex === null && hasBreaker) return null;
+
   return {
     index: expectedIndex,
     cols: value.cols,
@@ -155,6 +176,8 @@ function normalizeFloor(value, expectedIndex) {
     guards: value.guards,
     cameras: value.cameras,
     artifactsTaken: value.artifactsTaken,
+    breakerIndex,
+    neutralized,
   };
 }
 
