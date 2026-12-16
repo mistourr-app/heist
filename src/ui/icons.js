@@ -27,19 +27,36 @@ const PATHS = Object.freeze({
   // Disconnect switch: two terminals and an open lever, a breaker panel.
   breaker:
     'M64,44a20,20,0,1,0,0,40a20,20,0,1,0,0-40ZM192,172a20,20,0,1,0,0,40a20,20,0,1,0,0-40ZM56.2,71.8L71.8,56.2L199.8,184.2L184.2,199.8Z',
+  // Siren: a service bell. Fill silhouette, 1 px geometry at cell size.
+  siren:
+    'M112,24H144V40H112ZM112,40C88,40,64,104,64,156V192H192V156C192,104,168,40,144,40ZM104,196C104,210,116,222,128,222C140,222,152,210,152,196Z',
+  // Crossed bell (siren off / silence plan): the same bell with a diagonal
+  // cut. evenodd turns the overlap into a hole, no background colour needed.
+  sirenOff: {
+    d: 'M112,24H144V40H112ZM112,40C88,40,64,104,64,156V192H192V156C192,104,168,40,144,40ZM104,196C104,210,116,222,128,222C140,222,152,210,152,196ZM79,97L89,87L177,175L167,185Z',
+    fillRule: 'evenodd',
+  },
+  silencePlan: {
+    d: 'M112,24H144V40H112ZM112,40C88,40,64,104,64,156V192H192V156C192,104,168,40,144,40ZM104,196C104,210,116,222,128,222C140,222,152,210,152,196ZM79,97L89,87L177,175L167,185Z',
+    fillRule: 'evenodd',
+  },
 });
 
 export const ICON_NAMES = Object.freeze(Object.keys(PATHS));
 
 export function createIcon(name, className = 'icon') {
-  const data = PATHS[name];
-  if (!data) return null;
+  const entry = PATHS[name];
+  if (!entry) return null;
+  const data = typeof entry === 'string' ? entry : entry.d;
+  const fillRule =
+    typeof entry === 'string' ? 'nonzero' : (entry.fillRule ?? 'nonzero');
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 256 256');
   svg.setAttribute('fill', 'currentColor');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
   svg.setAttribute('class', className);
+  if (fillRule !== 'nonzero') svg.setAttribute('fill-rule', fillRule);
   const path = document.createElementNS(SVG_NS, 'path');
   path.setAttribute('d', data);
   svg.appendChild(path);

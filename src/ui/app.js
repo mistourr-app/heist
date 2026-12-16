@@ -713,6 +713,12 @@ export function createApp(root) {
           message = COPY.camera(event.alarm, run.alarmMax);
         }
         break;
+      case EVENT.SIREN:
+        message =
+          event.guardsAdded > 0
+            ? COPY.siren(event.guardsAdded, event.alarm ?? run.alarm, run.alarmMax)
+            : COPY.sirenNoGuards(event.alarm ?? run.alarm, run.alarmMax);
+        break;
       case EVENT.LOST:
         message = COPY.lost(run.alarmMax);
         break;
@@ -1113,6 +1119,11 @@ export function createApp(root) {
     hud.update(run);
     feedback.setAlarm(run.alarm);
 
+    if (outcome.event?.type === EVENT.SIREN && outcome.event.changedNumbers?.length) {
+      // Siren v2: recalculated numbers flash once so the change is visible.
+      board.pulseNumbers(outcome.event.changedNumbers);
+    }
+
     if (outcome.event) {
       const message = messageFor(outcome.event);
       if (message) hud.say(message);
@@ -1225,6 +1236,8 @@ export function createApp(root) {
         targets.push({ index, kind: 'object' });
       } else if (afterCell.type === CELL.GUARD || afterCell.type === CELL.CAMERA) {
         targets.push({ index, kind: 'enemy' });
+      } else if (afterCell.type === CELL.SIREN && afterCell.disabled) {
+        targets.push({ index, kind: 'silence' });
       }
     }
     return targets;
@@ -1242,16 +1255,24 @@ export function createApp(root) {
     const targets = planTargets(before, outcome.run);
     const objectTarget = targets.find((target) => target.kind === 'object');
     const enemyTarget = targets.find((target) => target.kind === 'enemy');
+    const silenceTarget = targets.find((target) => target.kind === 'silence');
     const startObject = plans.objectPlan
       ? root.querySelector('#slot-object')?.getBoundingClientRect()
       : null;
     const startEnemy = plans.enemyPlan
       ? root.querySelector('#slot-enemy')?.getBoundingClientRect()
       : null;
+    const startSilence = plans.silencePlan
+      ? root.querySelector('#slot-silence')?.getBoundingClientRect()
+      : null;
     const objectFlight = Boolean(objectTarget && startObject);
     const enemyFlight = Boolean(enemyTarget && startEnemy);
+    const silenceFlight = Boolean(silenceTarget && startSilence);
+    // Edge: a floor without a siren still spends the plan; the glyph fades
+    // toward the top centre of the field.
+    const silenceFallback = !silenceTarget && Boolean(startSilence);
 
-    if (!objectFlight && !enemyFlight) {
+    if (!objectFlight && !enemyFlight && !silenceFlight && !silenceFallback) {
       apply(outcome);
       return;
     }
@@ -1261,33 +1282,49 @@ export function createApp(root) {
     const flightEpoch = runEpoch;
     if (objectFlight) hud.holdSlot('objectPlan', true);
     if (enemyFlight) hud.holdSlot('enemyPlan', true);
+    if (silenceFlight || silenceFallback) hud.holdSlot('silencePlan', true);
 
     const layer = createTrackedFlightLayer();
     const flights = [];
 
-    const schedule = (target, start, name, slot, delay) => {
-      if (!target || !start) {
+    const schedule = (target, start, name, slot, delay, targetRect) => {
+      if (!target && !targetRect) {
         hud.holdSlot(slot, false);
         return;
       }
-      const cell = gridMount.querySelector(`.ds-cell[data-index="${target.index}"]`);
-      const targetRect = cell?.getBoundingClientRect();
-      if (!targetRect || targetRect.width === 0) {
-        hud.holdSlot(slot, false);
-        return;
+      if (!start) return;
+      let rect = targetRect ?? null;
+      let cover = null;
+      if (target) {
+        const cell = gridMount.querySelector(`.ds-cell[data-index="${target.index}"]`);
+        rect = cell?.getBoundingClientRect();
+        if (!rect || rect.width === 0) {
+          hud.holdSlot(slot, false);
+          return;
+        }
+        cover = addFlightCover(layer, rect);
       }
-      const cover = addFlightCover(layer, targetRect);
       playCue(CUE.planFlight, delay / 1000);
       feedback.vibrate(CUE.planFlight);
       flights.push(
-        flyIcon(layer, name, start, targetRect, { delay }).then(() => {
-          cover.remove();
+        flyIcon(layer, name, start, rect, { delay }).then(() => {
+          cover?.remove();
           hud.holdSlot(slot, false);
           if (flightEpoch !== runEpoch) return;
           playCue(CUE.planApply);
           feedback.vibrate(CUE.planApply);
         }),
       );
+    };
+
+    const fieldFallbackRect = () => {
+      const rect = gridMount.getBoundingClientRect();
+      return {
+        left: rect.left + rect.width / 2 - 12,
+        top: rect.top + 6,
+        width: 24,
+        height: 24,
+      };
     };
 
     schedule(objectTarget, startObject, 'objectPlan', 'objectPlan', 0);
@@ -1298,10 +1335,19 @@ export function createApp(root) {
       'enemyPlan',
       objectFlight && enemyFlight ? 150 : 0,
     );
+    schedule(
+      silenceTarget,
+      startSilence,
+      'silencePlan',
+      'silencePlan',
+      objectFlight || enemyFlight ? 300 : 0,
+      silenceFallback ? fieldFallbackRect() : undefined,
+    );
 
     Promise.all(flights).then(() => {
       if (objectFlight) hud.holdSlot('objectPlan', false);
       if (enemyFlight) hud.holdSlot('enemyPlan', false);
+      if (silenceFlight || silenceFallback) hud.holdSlot('silencePlan', false);
       discardFlightLayer(layer);
       if (flightEpoch !== runEpoch) return;
       animating = false;

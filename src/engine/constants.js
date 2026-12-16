@@ -52,21 +52,37 @@ export const CELL = Object.freeze({
   GUARD: 'guard',
   CAMERA: 'camera',
   BREAKER: 'breaker',
+  SIREN: 'siren',
 });
 
-export const THREAT_TYPES = Object.freeze(new Set([CELL.GUARD, CELL.CAMERA]));
+/**
+ * Threats counted in the corner numbers: guard, camera and the hidden siren.
+ * The siren keeps its own cell unnumbered until it is revealed; its type only
+ * contributes to the neighbours' numbers.
+ */
+export const THREAT_TYPES = Object.freeze(
+  new Set([CELL.GUARD, CELL.CAMERA, CELL.SIREN]),
+);
 
 export const PLAN_TYPE = Object.freeze({
   FLOOR: 'floor',
   GUARD: 'guard',
+  SILENCE: 'silence',
 });
 
 /** Floors that carry one breaker cell (F2 = 1, F3 = 2). */
 export const BREAKER_FLOORS = Object.freeze([1, 2]);
 
+/** Floors that carry one hidden siren cell (F2 = 1, F3 = 2). */
+export const SIREN_FLOORS = Object.freeze([1, 2]);
+
+/** New guards spawned when a siren opens, per floor index (F2 = 2, F3 = 3). */
+export const SIREN_ADDED_GUARDS = Object.freeze([0, 2, 3]);
+
 export const PLAN_SLOT = Object.freeze({
   OBJECT: 'object',
   ENEMY: 'enemy',
+  SILENCE: 'silence',
 });
 
 export const PHASE = Object.freeze({
@@ -81,6 +97,7 @@ export const EVENT = Object.freeze({
   OPEN_EMPTY: 'empty',
   GUARD: 'guard',
   CAMERA: 'camera',
+  SIREN: 'siren',
   LOST: 'lost',
   KEY_FOUND: 'key-found',
   PLAN_FOUND: 'plan-found',

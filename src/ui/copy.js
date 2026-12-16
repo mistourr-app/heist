@@ -39,12 +39,15 @@ function threatsNearby(count) {
 export function planName(type) {
   return type === PLAN_TYPE.GUARD
     ? t('hud.enemyPlan').toLowerCase()
-    : t('hud.objectPlan').toLowerCase();
+    : type === PLAN_TYPE.SILENCE
+      ? t('hud.silencePlan').toLowerCase()
+      : t('hud.objectPlan').toLowerCase();
 }
 
 export function slotLabel(slot) {
   if (slot === 'key') return t('hud.key');
   if (slot === 'objectPlan') return t('hud.objectPlan');
+  if (slot === 'silencePlan') return t('hud.silencePlan');
   return t('hud.enemyPlan');
 }
 
@@ -107,8 +110,12 @@ export const COPY = Object.freeze({
       key: t('hud.key'),
       objectPlan: t('hud.objectPlan'),
       enemyPlan: t('hud.enemyPlan'),
+      silencePlan: t('hud.silencePlan'),
     };
   },
+
+  /** Filled/empty state word for the slot aria-label. */
+  slotState: (filled) => (filled ? t('hud.filled') : t('hud.empty')),
 
   get intro() {
     return t('status.intro');
@@ -128,6 +135,19 @@ export const COPY = Object.freeze({
     t('status.guard', { delta: GUARD_ALARM, alarm, max }),
   camera: (alarm, max) =>
     t('status.camera', { delta: CAMERA_ALARM, alarm, max }),
+  siren: (count, alarm, max) =>
+    t('status.siren', {
+      count,
+      guards: plural(
+        count,
+        t('status.guardOne'),
+        t('status.guardFew'),
+        t('status.guardMany'),
+      ),
+      alarm,
+      max,
+    }),
+  sirenNoGuards: (alarm, max) => t('status.sirenNoGuards', { alarm, max }),
   cameraLive: (alarm, max) =>
     t('status.cameraLive', { alarm, max }),
   cameraLiveZone: (alarm, max, delta) =>
@@ -148,7 +168,9 @@ export const COPY = Object.freeze({
   planFound: (type) =>
     type === PLAN_TYPE.GUARD
       ? t('status.planEnemy')
-      : t('status.planObject'),
+      : type === PLAN_TYPE.SILENCE
+        ? t('status.silenceFound')
+        : t('status.planObject'),
   get safeLocked() {
     return t('status.safeLocked');
   },
@@ -173,15 +195,21 @@ export const COPY = Object.freeze({
       ? t('status.exitFound')
       : t('status.exitFoundLocked', { target }),
   floorAdvance: (floor, total, plans) => {
-    const parts = [];
-    if (plans?.object && plans?.enemy) {
+    const parts = [t('status.floorAdvance', { floor, total })];
+    const object = plans?.object;
+    const enemy = plans?.enemy;
+    const silence = plans?.silence;
+    if (object && enemy && silence) {
+      parts.push(t('status.plansApplied'));
+    } else if (object && enemy) {
       parts.push(t('status.plansObjectEnemy'));
-    } else if (plans?.object) {
+    } else if (object) {
       parts.push(t('status.plansObject'));
-    } else if (plans?.enemy) {
+    } else if (enemy) {
       parts.push(t('status.plansEnemy'));
     }
-    return [t('status.floorAdvance', { floor, total }), ...parts].join(' ');
+    if (silence) parts.push(t('status.silenceApplied'));
+    return parts.join(' ');
   },
   get won() {
     return t('status.won');
@@ -248,6 +276,11 @@ export const COPY = Object.freeze({
         ? t('descriptions.slot.objectFull')
         : t('descriptions.slot.objectEmpty');
     }
+    if (slot === 'silencePlan') {
+      return run.inventory.silencePlan
+        ? t('descriptions.slot.silenceFull')
+        : t('descriptions.slot.silenceEmpty');
+    }
     return run.inventory.enemyPlan
       ? t('descriptions.slot.enemyFull')
       : t('descriptions.slot.enemyEmpty');
@@ -265,6 +298,11 @@ export const COPY = Object.freeze({
       if (cell.zone === 'spent') return t('descriptions.cell.cameraSpent');
       return t('descriptions.cell.cameraTriggered');
     }
+    if (cell.type === CELL.SIREN) {
+      return cell.disabled
+        ? t('descriptions.cell.sirenOff')
+        : t('descriptions.cell.sirenTriggered');
+    }
     if (cell.type === CELL.KEY) {
       return cell.taken
         ? t('descriptions.cell.keyCollected')
@@ -274,6 +312,9 @@ export const COPY = Object.freeze({
       return t('descriptions.cell.breaker');
     }
     if (cell.type === CELL.PLAN) {
+      if (cell.planType === PLAN_TYPE.SILENCE) {
+        return t('descriptions.cell.planSilence');
+      }
       return cell.planType === PLAN_TYPE.GUARD
         ? t('descriptions.cell.planEnemy')
         : t('descriptions.cell.planObject');
@@ -336,6 +377,17 @@ export const COPY = Object.freeze({
             : '';
       return `${base}, ${t('aria.camera')}, ${state}${zone}${planned}`;
     }
+    if (cell.type === CELL.SIREN) {
+      if (cell.disabled) {
+        return `${base}, ${t('aria.siren')}, ${t('aria.sirenOff')}, ${threatsNearby(
+          cell.adjacent,
+        )}`;
+      }
+      const state = cell.triggered
+        ? t('aria.sirenTriggered')
+        : t('aria.activeSiren');
+      return `${base}, ${t('aria.siren')}, ${state}`;
+    }
     if (cell.type === CELL.KEY) {
       return `${base}, ${t('aria.key')}, ${threatsNearby(cell.adjacent)}`;
     }
@@ -348,7 +400,9 @@ export const COPY = Object.freeze({
       const name =
         cell.planType === PLAN_TYPE.GUARD
           ? t('aria.planEnemy')
-          : t('aria.planObject');
+          : cell.planType === PLAN_TYPE.SILENCE
+            ? t('aria.planSilence')
+            : t('aria.planObject');
       return `${base}, ${name}, ${threatsNearby(cell.adjacent)}`;
     }
     if (cell.type === CELL.ARTIFACT) {

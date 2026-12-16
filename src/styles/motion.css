@@ -37,7 +37,8 @@
 }
 
 .flight-icon[data-icon="objectPlan"],
-.flight-icon[data-icon="enemyPlan"] {
+.flight-icon[data-icon="enemyPlan"],
+.flight-icon[data-icon="silencePlan"] {
   color: var(--plan-blue);
 }
 

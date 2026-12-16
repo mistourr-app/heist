@@ -118,6 +118,9 @@ function baseCuesFor(event) {
       return [cue(CUE.guard)];
     case EVENT.CAMERA:
       return [cue(CUE.camera)];
+    case EVENT.SIREN:
+      // Siren opens silently (+0) but adds guards: reuse the guard cue.
+      return [cue(CUE.guard)];
     case EVENT.BREAKER:
       return [cue(CUE.safeUnlock)];
     case EVENT.LOST:

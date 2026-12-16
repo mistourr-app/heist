@@ -23,7 +23,12 @@ export const RUN_KEY = 'casing.run.v1';
 export const RUN_VERSION = 1;
 
 const CELL_TYPES = new Set(Object.values(CELL));
-const PLAN_TYPES = new Set([null, PLAN_TYPE.FLOOR, PLAN_TYPE.GUARD]);
+const PLAN_TYPES = new Set([
+  null,
+  PLAN_TYPE.FLOOR,
+  PLAN_TYPE.GUARD,
+  PLAN_TYPE.SILENCE,
+]);
 const PHASES = new Set(Object.values(PHASE));
 const LOSS_CAUSES = new Set([null, 'guard', 'camera']);
 const SAFE_LANDINGS = new Set([null, '3x3', 'entry', 'cell']);
@@ -63,6 +68,9 @@ function normalizeCell(value) {
   if (zone !== null && (value.type !== CELL.CAMERA || !value.revealed)) {
     return null;
   }
+  const disabled = value.disabled ?? false;
+  if (typeof disabled !== 'boolean') return null;
+  if (disabled && value.type !== CELL.SIREN) return null;
   // Legacy saves predate camera zones: any camera already open there counts
   // as spent so it never creates a zone; hidden cameras open live.
   if (zone === null && value.type === CELL.CAMERA && value.revealed) {
@@ -77,6 +85,7 @@ function normalizeCell(value) {
     taken: value.taken,
     triggered: value.triggered,
     revealedByPlan: value.revealedByPlan,
+    disabled,
     ...(zone !== null ? { zone } : {}),
   };
 }
@@ -109,6 +118,22 @@ function normalizeFloor(value, expectedIndex) {
   if (
     value.enemyPlanIndex !== null &&
     !isIndex(value.enemyPlanIndex, total)
+  ) {
+    return null;
+  }
+  // V2 optional fields: legacy floors have no silence plan and no siren.
+  const silencePlanIndex = value.silencePlanIndex ?? null;
+  if (silencePlanIndex !== null && !isIndex(silencePlanIndex, total)) {
+    return null;
+  }
+  const sirenIndex = value.sirenIndex ?? null;
+  if (sirenIndex !== null && !isIndex(sirenIndex, total)) {
+    return null;
+  }
+  const addedGuards = value.addedGuards ?? [];
+  if (
+    !Array.isArray(addedGuards) ||
+    !addedGuards.every((index) => isIndex(index, total))
   ) {
     return null;
   }
@@ -149,6 +174,21 @@ function normalizeFloor(value, expectedIndex) {
   ) {
     return null;
   }
+  if (
+    silencePlanIndex !== null &&
+    (cells[silencePlanIndex].type !== CELL.PLAN ||
+      cells[silencePlanIndex].planType !== PLAN_TYPE.SILENCE)
+  ) {
+    return null;
+  }
+  if (sirenIndex !== null && cells[sirenIndex].type !== CELL.SIREN) {
+    return null;
+  }
+  const hasSiren = cells.some((cell) => cell.type === CELL.SIREN);
+  if (sirenIndex === null && hasSiren) return null;
+  for (const index of addedGuards) {
+    if (cells[index].type !== CELL.GUARD) return null;
+  }
 
   const neutralized = value.neutralized ?? false;
   if (typeof neutralized !== 'boolean') return null;
@@ -173,6 +213,9 @@ function normalizeFloor(value, expectedIndex) {
     artifactIndexes: value.artifactIndexes.slice(),
     objectPlanIndex: value.objectPlanIndex ?? null,
     enemyPlanIndex: value.enemyPlanIndex ?? null,
+    silencePlanIndex,
+    sirenIndex,
+    addedGuards: addedGuards.slice(),
     guards: value.guards,
     cameras: value.cameras,
     artifactsTaken: value.artifactsTaken,
@@ -204,6 +247,9 @@ export function validateRun(value) {
   ) {
     return null;
   }
+  // V2 optional field: legacy saves without it load as no silence plan.
+  const silencePlan = value.inventory.silencePlan ?? false;
+  if (typeof silencePlan !== 'boolean') return null;
   if (!PHASES.has(value.phase)) return null;
   if (!LOSS_CAUSES.has(value.lossCause ?? null)) return null;
 
@@ -226,6 +272,7 @@ export function validateRun(value) {
       key: value.inventory.key,
       objectPlan: value.inventory.objectPlan,
       enemyPlan: value.inventory.enemyPlan,
+      silencePlan,
     },
     phase: value.phase,
     lossCause: value.lossCause ?? null,

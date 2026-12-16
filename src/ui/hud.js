@@ -4,7 +4,7 @@ import { createIcon } from './icons.js';
 
 /**
  * HUD composition: one appbar stats line (floor, alarm, artifacts), pause,
- * three inventory buttons and one status line. No brand, no bottom bar.
+ * four inventory buttons and one status line. No brand, no bottom bar.
  */
 export function createHud(root, { onPause, onSlot } = {}) {
   const refs = {
@@ -23,25 +23,25 @@ export function createHud(root, { onPause, onSlot } = {}) {
       key: root.querySelector('#slot-key'),
       objectPlan: root.querySelector('#slot-object'),
       enemyPlan: root.querySelector('#slot-enemy'),
+      silencePlan: root.querySelector('#slot-silence'),
     },
     icons: {
       key: root.querySelector('#slot-key-icon'),
       objectPlan: root.querySelector('#slot-object-icon'),
       enemyPlan: root.querySelector('#slot-enemy-icon'),
+      silencePlan: root.querySelector('#slot-silence-icon'),
     },
     labels: {
       key: root.querySelector('#slot-key-label'),
       objectPlan: root.querySelector('#slot-object-label'),
       enemyPlan: root.querySelector('#slot-enemy-label'),
+      silencePlan: root.querySelector('#slot-silence-label'),
     },
   };
 
-  const slots = ['key', 'objectPlan', 'enemyPlan'];
+  const slots = ['key', 'objectPlan', 'enemyPlan', 'silencePlan'];
   for (const slot of slots) {
-    const icon = createIcon(
-      slot === 'objectPlan' ? 'objectPlan' : slot === 'enemyPlan' ? 'enemyPlan' : 'key',
-      'ds-icon',
-    );
+    const icon = createIcon(slot, 'ds-icon');
     if (icon) refs.icons[slot].appendChild(icon);
     refs.slots[slot].addEventListener('click', () => onSlot?.(slot));
   }
@@ -63,9 +63,15 @@ export function createHud(root, { onPause, onSlot } = {}) {
   refs.pause.addEventListener('click', () => onPause?.());
 
   const timers = new Map();
+  const stampTimers = new Map();
   let alarmPulseTimer = null;
   let previousSeed = null;
-  let previous = { key: false, objectPlan: false, enemyPlan: false };
+  let previous = {
+    key: false,
+    objectPlan: false,
+    enemyPlan: false,
+    silencePlan: false,
+  };
 
   function pulse(slot) {
     const element = refs.slots[slot];
@@ -79,6 +85,22 @@ export function createHud(root, { onPause, onSlot } = {}) {
         element.classList.remove('is-spent');
         timers.delete(slot);
       }, 220),
+    );
+  }
+
+  /** Just-filled stamp pulse: tone 30% -> 14%, one short flash. */
+  function stamp(slot) {
+    const element = refs.slots[slot];
+    element.classList.remove('is-stamped');
+    void element.offsetWidth;
+    element.classList.add('is-stamped');
+    if (stampTimers.has(slot)) clearTimeout(stampTimers.get(slot));
+    stampTimers.set(
+      slot,
+      window.setTimeout(() => {
+        element.classList.remove('is-stamped');
+        stampTimers.delete(slot);
+      }, 240),
     );
   }
 
@@ -113,10 +135,17 @@ export function createHud(root, { onPause, onSlot } = {}) {
       const filled = Boolean(run.inventory[slot]);
       refs.slots[slot].classList.toggle('is-filled', filled);
       refs.slots[slot].setAttribute(
-        'aria-label',
-        `${COPY.slotLabels[slot]}, ${filled ? 'filled' : 'empty'}`,
+        'data-state',
+        filled ? 'filled' : 'empty',
       );
-      if (sameRun && previous[slot] && !filled) pulse(slot);
+      refs.slots[slot].setAttribute(
+        'aria-label',
+        `${COPY.slotLabels[slot]}, ${COPY.slotState(filled)}`,
+      );
+      if (sameRun) {
+        if (previous[slot] && !filled) pulse(slot);
+        else if (!previous[slot] && filled) stamp(slot);
+      }
     }
 
     previousSeed = run.seed;
@@ -124,6 +153,7 @@ export function createHud(root, { onPause, onSlot } = {}) {
       key: Boolean(run.inventory.key),
       objectPlan: Boolean(run.inventory.objectPlan),
       enemyPlan: Boolean(run.inventory.enemyPlan),
+      silencePlan: Boolean(run.inventory.silencePlan),
     };
   }
 

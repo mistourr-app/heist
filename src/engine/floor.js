@@ -17,6 +17,7 @@ import {
   GUARD_ALARM,
   LOCKED_ARTIFACTS_PER_FLOOR,
   PLAN_TYPE,
+  SIREN_FLOORS,
   THREAT_TYPES,
   threatCountsFor,
 } from './constants.js';
@@ -35,6 +36,16 @@ const NUMBERED_TYPES = new Set([
 ]);
 
 /**
+ * True when a cell renders a corner number: numbered item types, a threat
+ * revealed by ENEMY PLAN, and a siren deactivated by SILENCE PLAN.
+ */
+export function showsAdjacentNumber(cell) {
+  if (NUMBERED_TYPES.has(cell.type)) return true;
+  if (!THREAT_TYPES.has(cell.type)) return false;
+  return cell.revealedByPlan === true || cell.disabled === true;
+}
+
+/**
  * @typedef {Object} Cell
  * @property {string} type
  * @property {boolean} revealed
@@ -44,6 +55,7 @@ const NUMBERED_TYPES = new Set([
  * @property {boolean} taken
  * @property {boolean} triggered
  * @property {boolean} revealedByPlan
+ * @property {boolean} disabled
  */
 
 export function makeCell(type = CELL.EMPTY) {
@@ -56,6 +68,7 @@ export function makeCell(type = CELL.EMPTY) {
     taken: false,
     triggered: false,
     revealedByPlan: false,
+    disabled: false,
   };
 }
 
@@ -183,11 +196,19 @@ export function generateFloor({
 
   let objectPlanIndex = null;
   let enemyPlanIndex = null;
+  let silencePlanIndex = null;
   if (hasPlans) {
     objectPlanIndex = choosePlan(rng, cols, rows, excluded);
     if (objectPlanIndex !== null) excluded.add(objectPlanIndex);
     enemyPlanIndex = choosePlan(rng, cols, rows, excluded);
     if (enemyPlanIndex !== null) excluded.add(enemyPlanIndex);
+    // The silence plan cell uses its own RNG so the object/enemy plan, item
+    // and threat layouts stay byte-identical across versions.
+    const silenceRng = mulberry32(
+      hashSeed(`casing:silence-plan:${cols}x${rows}:${seed >>> 0}:f${floorIndex}`),
+    );
+    silencePlanIndex = choosePlan(silenceRng, cols, rows, excluded);
+    if (silencePlanIndex !== null) excluded.add(silencePlanIndex);
   }
 
   const artifactIndexes = [];
@@ -217,6 +238,10 @@ export function generateFloor({
   if (enemyPlanIndex !== null) {
     cells[enemyPlanIndex] = makeCell(CELL.PLAN);
     cells[enemyPlanIndex].planType = PLAN_TYPE.GUARD;
+  }
+  if (silencePlanIndex !== null) {
+    cells[silencePlanIndex] = makeCell(CELL.PLAN);
+    cells[silencePlanIndex].planType = PLAN_TYPE.SILENCE;
   }
 
   const wanted = threatCountsFor(total, floorIndex);
@@ -250,15 +275,8 @@ export function generateFloor({
     cursor += 1;
   }
 
-  for (let index = 0; index < total; index += 1) {
-    const cell = cells[index];
-    if (NUMBERED_TYPES.has(cell.type)) {
-      cell.adjacent = countDanger(cells, index, cols, rows);
-    }
-  }
-
-  // V1.1 breaker: placed after threats and numbers, from a separate RNG so
-  // threat positions, numbers and item indices stay untouched. F2/F3 only.
+  // V1.1 breaker: placed after threats, from a separate RNG so threat
+  // positions, numbers and item indices stay untouched. F2/F3 only.
   let breakerIndex = null;
   if (BREAKER_FLOORS.includes(floorIndex)) {
     const emptyIndexes = allIndexes(cols, rows).filter(
@@ -270,7 +288,32 @@ export function generateFloor({
     breakerIndex = pick(breakerRng, emptyIndexes);
     if (breakerIndex !== null) {
       cells[breakerIndex] = makeCell(CELL.BREAKER);
-      cells[breakerIndex].adjacent = countDanger(cells, breakerIndex, cols, rows);
+    }
+  }
+
+  // Siren v2: one hidden threat on F2/F3, added on top of the base counts.
+  // Own RNG and own candidate pool (still-hidden EMPTY cells) so the breaker,
+  // threats and every item stay untouched.
+  let sirenIndex = null;
+  if (SIREN_FLOORS.includes(floorIndex)) {
+    const emptyIndexes = allIndexes(cols, rows).filter(
+      (index) => cells[index].type === CELL.EMPTY,
+    );
+    const sirenRng = mulberry32(
+      hashSeed(`casing:siren:${cols}x${rows}:${seed >>> 0}:f${floorIndex}`),
+    );
+    sirenIndex = pick(sirenRng, emptyIndexes);
+    if (sirenIndex !== null) {
+      cells[sirenIndex] = makeCell(CELL.SIREN);
+    }
+  }
+
+  // Numbers are final after the siren lands: it counts as a threat. The siren
+  // cell itself keeps a number too (shown once SILENCE PLAN deactivates it).
+  for (let index = 0; index < total; index += 1) {
+    const cell = cells[index];
+    if (showsAdjacentNumber(cell) || cell.type === CELL.SIREN) {
+      cell.adjacent = countDanger(cells, index, cols, rows);
     }
   }
 
@@ -287,11 +330,14 @@ export function generateFloor({
     artifactIndexes,
     objectPlanIndex,
     enemyPlanIndex,
+    silencePlanIndex,
     guards: guardCount,
     cameras: cameraCount,
     artifactsTaken: 0,
     breakerIndex,
     neutralized: false,
+    sirenIndex,
+    addedGuards: [],
   };
 }
 

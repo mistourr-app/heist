@@ -10,6 +10,7 @@ import {
   ALARM_MAX,
   ARTIFACT_TARGET,
   ARTIFACTS_PER_FLOOR,
+  CAMERA_ALARM,
   CELL,
   COLUMNS_MAX,
   COLUMNS_MIN,
@@ -23,17 +24,24 @@ import {
   PLAN_TYPE,
   ROWS_MAX,
   ROWS_MIN,
-  CAMERA_ALARM,
+  SIREN_ADDED_GUARDS,
+  THREAT_TYPES,
 } from './constants.js';
-import { countDanger, generateFloor, threatAlarm } from './floor.js';
+import {
+  countDanger,
+  generateFloor,
+  showsAdjacentNumber,
+  threatAlarm,
+} from './floor.js';
 import { neighbors } from './geometry.js';
-import { hashSeed, mulberry32, nextInt } from './rng.js';
+import { hashSeed, mulberry32, nextInt, shuffle } from './rng.js';
 
 /**
  * @typedef {Object} Inventory
  * @property {boolean} key
  * @property {boolean} objectPlan
  * @property {boolean} enemyPlan
+ * @property {boolean} silencePlan
  */
 
 /**
@@ -294,6 +302,63 @@ function revealPlannedCell(cells, index, patch = {}) {
   };
 }
 
+/**
+ * Siren effect: place up to `n` new hidden guards on still-hidden EMPTY cells
+ * and recompute every corner number once. Runs before the zone check. The
+ * chosen cells come from a seeded shuffle over the candidates at open time, so
+ * the same state always produces the same guards; player marks survive.
+ */
+function applySirenEffect(run, index) {
+  const floor = floorOf(run);
+  const wanted = SIREN_ADDED_GUARDS[floor.index] ?? 0;
+  const candidates = [];
+  for (let i = 0; i < floor.cells.length; i += 1) {
+    const cell = floor.cells[i];
+    if (cell.type === CELL.EMPTY && !cell.revealed) candidates.push(i);
+  }
+  const rng = mulberry32(
+    hashSeed(`casing:siren-guards:${run.seed >>> 0}:f${floor.index}`),
+  );
+  const chosen = shuffle(rng, candidates).slice(0, wanted);
+
+  const cells = floor.cells.slice();
+  const changedNumbers = [];
+  for (const i of chosen) {
+    const before = cells[i];
+    cells[i] = {
+      ...before,
+      type: CELL.GUARD,
+      adjacent: 0,
+      triggered: false,
+      taken: false,
+      revealedByPlan: false,
+      disabled: false,
+    };
+  }
+  for (let i = 0; i < cells.length; i += 1) {
+    const before = floor.cells[i];
+    const cell = cells[i];
+    if (!showsAdjacentNumber(cell)) continue;
+    const nextAdjacent = countDanger(cells, i, floor.cols, floor.rows);
+    cells[i] = { ...cell, adjacent: nextAdjacent };
+    if (before.revealed && nextAdjacent > before.adjacent) {
+      changedNumbers.push(i);
+    }
+  }
+
+  const nextFloor = {
+    ...floor,
+    cells,
+    addedGuards: [...(floor.addedGuards ?? []), ...chosen],
+  };
+  return {
+    run: replaceFloor(run, nextFloor),
+    guardsAdded: chosen.length,
+    guardIndexes: chosen,
+    changedNumbers,
+  };
+}
+
 function applyPlansToFloor(floor, inventory, seed, fromFloorIndex) {
   const cells = floor.cells.map((cell) => ({ ...cell }));
   let key = false;
@@ -314,10 +379,16 @@ function applyPlansToFloor(floor, inventory, seed, fromFloorIndex) {
     const rng = mulberry32(
       hashSeed(`casing:enemy-plan:${seed >>> 0}:${fromFloorIndex}:${floor.index}`),
     );
+    // ENEMY PLAN only picks from the original guard/camera set: guards that a
+    // siren added on a previous floor never exist here, and an already
+    // revealed threat is never double-revealed.
+    const added = new Set(floor.addedGuards ?? []);
     const threats = [];
     for (let index = 0; index < cells.length; index += 1) {
       const type = cells[index].type;
-      if (type === CELL.GUARD || type === CELL.CAMERA) threats.push(index);
+      if (type === CELL.GUARD || type === CELL.CAMERA) {
+        if (!added.has(index) && !cells[index].revealed) threats.push(index);
+      }
     }
     if (threats.length > 0) {
       const target = threats[nextInt(rng, threats.length)];
@@ -331,7 +402,20 @@ function applyPlansToFloor(floor, inventory, seed, fromFloorIndex) {
     }
   }
 
-  return { floor: { ...floor, cells }, key };
+  let silenceApplied = false;
+  if (inventory.silencePlan) {
+    const sirenIndex = floor.sirenIndex;
+    if (
+      sirenIndex !== null &&
+      cells[sirenIndex] &&
+      cells[sirenIndex].type === CELL.SIREN
+    ) {
+      revealPlannedCell(cells, sirenIndex, { disabled: true });
+      silenceApplied = true;
+    }
+  }
+
+  return { floor: { ...floor, cells }, key, silenceApplied };
 }
 
 /** Build a new three-floor run. */
@@ -367,7 +451,12 @@ export function createRun({
     alarmMax: ALARM_MAX,
     artifacts: 0,
     artifactTarget: ARTIFACT_TARGET,
-    inventory: { key: false, objectPlan: false, enemyPlan: false },
+    inventory: {
+      key: false,
+      objectPlan: false,
+      enemyPlan: false,
+      silencePlan: false,
+    },
     phase: PHASE.PLAYING,
     lossCause: null,
   };
@@ -417,6 +506,7 @@ export function nextFloor(run) {
 
   const objectPlan = run.inventory.objectPlan;
   const enemyPlan = run.inventory.enemyPlan;
+  const silencePlan = run.inventory.silencePlan;
   const nextIndex = run.floorIndex + 1;
   const floors = run.floors.slice();
   const planned = applyPlansToFloor(
@@ -436,6 +526,7 @@ export function nextFloor(run) {
         key: planned.key,
         objectPlan: false,
         enemyPlan: false,
+        silencePlan: false,
       },
     },
     changed: true,
@@ -444,7 +535,11 @@ export function nextFloor(run) {
       type: EVENT.FLOOR_ADVANCE,
       floor: nextIndex + 1,
       floorCount: run.floors.length,
-      plansApplied: { object: objectPlan, enemy: enemyPlan },
+      plansApplied: {
+        object: objectPlan,
+        enemy: enemyPlan,
+        silence: planned.silenceApplied,
+      },
     },
   };
 }
@@ -632,7 +727,8 @@ export function openCell(run, index) {
     return {
       run,
       changed: false,
-      reason: 'revealed',
+      reason:
+        cell.type === CELL.SIREN && cell.disabled ? 'disabled' : 'revealed',
       event: { type: EVENT.ALREADY_OPEN, index },
     };
   }
@@ -666,10 +762,74 @@ export function openCell(run, index) {
     };
   }
 
+  if (cell.type === CELL.SIREN) {
+    if (cell.disabled) {
+      // Deactivated by SILENCE PLAN: open from the floor start, inert.
+      return {
+        run,
+        changed: false,
+        reason: 'disabled',
+        event: { type: EVENT.ALREADY_OPEN, index },
+      };
+    }
+    if (cell.revealed && cell.triggered) {
+      return {
+        run,
+        changed: false,
+        reason: 'revealed',
+        event: { type: EVENT.ALREADY_OPEN, index },
+      };
+    }
+    if (!cell.revealed) {
+      // Reveal for 0, then the guard effect, then the ordinary zone check.
+      const revealed = updateCell(run, index, {
+        ...revealedPatch(),
+        triggered: true,
+      });
+      const effect = applySirenEffect(revealed, index);
+      const event = {
+        type: EVENT.SIREN,
+        index,
+        alarm: effect.run.alarm,
+        floor: run.floorIndex + 1,
+        guardsAdded: effect.guardsAdded,
+        guardIndexes: effect.guardIndexes,
+        changedNumbers: effect.changedNumbers,
+      };
+      return applyCameraZoneAfterOpen(
+        run,
+        index,
+        {
+          run: effect.run,
+          changed: true,
+          reason: null,
+          event,
+        },
+        true,
+      );
+    }
+    return {
+      run,
+      changed: false,
+      reason: 'revealed',
+      event: { type: EVENT.ALREADY_OPEN, index },
+    };
+  }
+
   if (cell.type === CELL.PLAN) {
     const next = updateCell(run, index, revealedPatch());
     const slot =
-      cell.planType === PLAN_TYPE.FLOOR ? PLAN_SLOT.OBJECT : PLAN_SLOT.ENEMY;
+      cell.planType === PLAN_TYPE.FLOOR
+        ? PLAN_SLOT.OBJECT
+        : cell.planType === PLAN_TYPE.SILENCE
+          ? PLAN_SLOT.SILENCE
+          : PLAN_SLOT.ENEMY;
+    const inventoryKey =
+      slot === PLAN_SLOT.OBJECT
+        ? 'objectPlan'
+        : slot === PLAN_SLOT.SILENCE
+          ? 'silencePlan'
+          : 'enemyPlan';
     return applyCameraZoneAfterOpen(
       run,
       index,
@@ -678,7 +838,7 @@ export function openCell(run, index) {
           ...next,
           inventory: {
             ...next.inventory,
-            [slot === PLAN_SLOT.OBJECT ? 'objectPlan' : 'enemyPlan']: true,
+            [inventoryKey]: true,
           },
         },
         changed: true,

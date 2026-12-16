@@ -82,6 +82,152 @@
   min-height: 3em;
 }
 
+/*
+ * V2 four-slot inventory row (docs/02-design/hud-slots.md). Project-level
+ * styles until the DS ships the stack variant; no DS files are modified and
+ * no raw palette values are introduced.
+ */
+
+/* 4th slot keeps the plan blue; the type is told by the icon and the label. */
+.ds-slot--silence {
+  --ds-slot-tone: var(--ds-game-plan);
+}
+
+#slots.ds-slots--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ds-space-1);
+}
+
+/* Vertical tab: icon on top, two-line label under it. 58 px fixed so taking
+   or spending an item never moves the field. */
+#slots.ds-slots--4 .ds-slot {
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-slot-gap, 2px) 0;
+  height: var(--ds-layout-slot, 58px);
+  min-height: var(--ds-layout-slot, 58px);
+  padding: var(--ds-space-1);
+  border-style: dashed;
+  border-width: var(--ds-stroke-hair);
+  border-color: var(--ds-border-strong);
+  background: transparent;
+  font-weight: var(--ds-font-weight-regular);
+  text-align: center;
+  transition:
+    color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
+    border-color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
+    background-color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
+    opacity var(--ds-motion-duration-base) var(--ds-motion-ease-out);
+}
+
+#slots.ds-slots--4 .ds-slot__icon {
+  width: var(--ds-layout-icon);
+  height: var(--ds-layout-icon);
+  color: var(--ds-text-muted);
+  opacity: var(--ds-slot-icon-ghost, 0.32);
+  transition:
+    color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
+    opacity var(--ds-motion-duration-base) var(--ds-motion-ease-out);
+}
+
+#slots.ds-slots--4 .ds-slot__label {
+  min-height: 2.2em;
+  max-inline-size: 4.5em;
+  color: var(--ds-text-muted);
+  font-weight: var(--ds-font-weight-regular);
+  text-align: center;
+  transition: color var(--ds-motion-duration-base) var(--ds-motion-ease-out);
+}
+
+/* Filled: stamped tab. Dashed -> 2px solid tone, tone tint fill. */
+#slots.ds-slots--4 .ds-slot.is-filled {
+  border-style: solid;
+  border-width: var(--ds-stroke-strong);
+  border-color: var(--ds-slot-tone, var(--ds-accent-primary));
+  background: color-mix(
+    in srgb,
+    var(--ds-slot-tone, var(--ds-accent-primary)) var(--ds-slot-fill-pct, 14%),
+    var(--ds-bg-canvas)
+  );
+}
+
+#slots.ds-slots--4 .ds-slot.is-filled .ds-slot__icon {
+  color: var(--ds-slot-tone, var(--ds-accent-primary));
+  opacity: 1;
+}
+
+#slots.ds-slots--4 .ds-slot.is-filled .ds-slot__label {
+  color: var(--ds-text-primary);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+/* Stamp marker: 6x6 tone square in the top-right corner, filled only. */
+#slots.ds-slots--4 .ds-slot.is-filled::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: var(--ds-slot-mark, 6px);
+  height: var(--ds-slot-mark, 6px);
+  background: var(--ds-slot-tone, var(--ds-accent-primary));
+  pointer-events: none;
+}
+
+/* Pressed: sunken paper (empty) / deeper tint (filled). No shift, no scale. */
+#slots.ds-slots--4 .ds-slot:active {
+  background: var(--ds-bg-sunken);
+}
+
+#slots.ds-slots--4 .ds-slot.is-filled:active {
+  background: color-mix(
+    in srgb,
+    var(--ds-slot-tone, var(--ds-accent-primary)) 24%,
+    var(--ds-bg-canvas)
+  );
+}
+
+/* Just-filled stamp pulse: tone 30% -> the static 14% fill. */
+#slots.ds-slots--4 .ds-slot.is-stamped {
+  animation: slot-stamp var(--ds-motion-duration-enter) ease-out;
+}
+
+@keyframes slot-stamp {
+  from {
+    background: color-mix(
+      in srgb,
+      var(--ds-slot-tone, var(--ds-accent-primary)) 30%,
+      var(--ds-bg-canvas)
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #slots.ds-slots--4 .ds-slot.is-stamped {
+    animation: none;
+  }
+}
+
+[data-motion="reduced"] #slots.ds-slots--4 .ds-slot.is-stamped {
+  animation: none;
+}
+
+/* 200% zoom (viewport <= 300px): 2x2 grid, no full-width last slot, icons stay. */
+@media (max-width: 300px) {
+  #slots.ds-slots--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #slots.ds-slots--4 .ds-slot:last-child {
+    grid-column: auto;
+  }
+
+  #slots.ds-slots--4 .ds-slot__icon {
+    display: grid;
+  }
+}
+
 /* 200% reflow: one stats row keeps values and pips, labels are in aria. */
 @media (max-width: 300px) {
   #hud {

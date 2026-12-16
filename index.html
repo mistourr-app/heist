@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1c1b18" media="(prefers-color-scheme: dark)">
   <meta name="description" content="A quiet heist. Floors, keys and a safe, taken in order. Offline, no accounts, no noise.">
   <meta name="app-env" content="production">
-  <meta name="app-build" content="eea7901d09">
+  <meta name="app-build" content="540f3903bd">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="A Quiet Heist">
@@ -146,18 +146,22 @@
         </div>
       </header>
 
-      <div id="slots" class="ds-slots" role="group">
-        <button id="slot-key" class="ds-slot ds-slot--key" type="button">
+      <div id="slots" class="ds-slots ds-slots--4" role="group">
+        <button id="slot-key" class="ds-slot ds-slot--key" type="button" data-state="empty">
           <span id="slot-key-icon" class="ds-slot__icon" aria-hidden="true"></span>
           <span id="slot-key-label" class="ds-slot__label"></span>
         </button>
-        <button id="slot-object" class="ds-slot ds-slot--plan" type="button">
+        <button id="slot-object" class="ds-slot ds-slot--plan" type="button" data-state="empty">
           <span id="slot-object-icon" class="ds-slot__icon" aria-hidden="true"></span>
           <span id="slot-object-label" class="ds-slot__label"></span>
         </button>
-        <button id="slot-enemy" class="ds-slot ds-slot--plan" type="button">
+        <button id="slot-enemy" class="ds-slot ds-slot--plan" type="button" data-state="empty">
           <span id="slot-enemy-icon" class="ds-slot__icon" aria-hidden="true"></span>
           <span id="slot-enemy-label" class="ds-slot__label"></span>
+        </button>
+        <button id="slot-silence" class="ds-slot ds-slot--plan ds-slot--silence" type="button" data-state="empty">
+          <span id="slot-silence-icon" class="ds-slot__icon" aria-hidden="true"></span>
+          <span id="slot-silence-label" class="ds-slot__label"></span>
         </button>
       </div>
 

@@ -22,6 +22,7 @@ const ICON_FOR_TYPE = {
   [CELL.EXIT]: 'exit',
   [CELL.SAFE]: 'safe',
   [CELL.BREAKER]: 'breaker',
+  [CELL.SIREN]: 'siren',
 };
 
 const CORNER_NUMBER_TYPES = new Set([
@@ -36,6 +37,7 @@ const CORNER_NUMBER_TYPES = new Set([
 
 function showsCornerNumber(cell) {
   if (CORNER_NUMBER_TYPES.has(cell.type)) return true;
+  if (cell.type === CELL.SIREN && cell.disabled === true) return true;
   return (
     (cell.type === CELL.GUARD || cell.type === CELL.CAMERA) &&
     cell.revealedByPlan
@@ -44,7 +46,12 @@ function showsCornerNumber(cell) {
 
 function iconForCell(cell) {
   if (cell.type === CELL.PLAN) {
-    return cell.planType === PLAN_TYPE.GUARD ? 'enemyPlan' : 'objectPlan';
+    if (cell.planType === PLAN_TYPE.GUARD) return 'enemyPlan';
+    if (cell.planType === PLAN_TYPE.SILENCE) return 'silencePlan';
+    return 'objectPlan';
+  }
+  if (cell.type === CELL.SIREN) {
+    return cell.disabled ? 'sirenOff' : 'siren';
   }
   return ICON_FOR_TYPE[cell.type] ?? null;
 }
@@ -169,6 +176,9 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
       if (cell.type === CELL.CAMERA && cell.zone) {
         button.classList.add(`is-zone-${cell.zone}`);
       }
+      if (cell.type === CELL.SIREN && cell.disabled) {
+        button.classList.add('is-siren-off');
+      }
       if (cell.type === CELL.EMPTY) {
         setIcon(button, value, null);
         value.textContent = String(cell.adjacent);
@@ -256,6 +266,25 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
 
     for (let index = 0; index < floor.cells.length; index += 1) {
       updateCell(buttons[index], floor.cells[index], index);
+    }
+  }
+
+  /**
+   * Siren v2: numbers were recalculated after guards were added. Flash the
+   * cells whose numbers changed once (120-200 ms; reduced motion: state only,
+   * the CSS kills the animation).
+   */
+  function pulseNumbers(indexes) {
+    if (!run || !Array.isArray(indexes)) return;
+    for (const index of indexes) {
+      const button = buttons[index];
+      if (!button) continue;
+      button.classList.remove('is-number-pulse');
+      void button.offsetWidth;
+      button.classList.add('is-number-pulse');
+      window.setTimeout(() => {
+        button.classList.remove('is-number-pulse');
+      }, 240);
     }
   }
 
@@ -412,6 +441,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
 
   return {
     update,
+    pulseNumbers,
     refreshLabel,
     focusIndex(index) {
       focusAt(index);
