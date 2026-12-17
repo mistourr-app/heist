@@ -134,6 +134,7 @@ export const ru = {
     },
     cell: {
       guardTriggered: 'Охранник. Уже сработал.',
+      guardActive: 'Охранник. Активен.',
       cameraTriggered: 'Камера. Уже сработала.',
       cameraLive: 'Камера. Зона активна.',
       cameraSpent: 'Камера. Зона отработала.',

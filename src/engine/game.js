@@ -766,7 +766,12 @@ function openCellOnce(run, index) {
   }
 
   if (cell.type === CELL.GUARD || cell.type === CELL.CAMERA) {
-    if (cell.revealed && cell.triggered) {
+    // Guards never fire again once revealed (including a guard revealed by
+    // the Security plan): tapping them is always just an already-open no-op.
+    if (
+      (cell.type === CELL.GUARD && cell.revealed) ||
+      (cell.revealed && cell.triggered)
+    ) {
       return {
         run,
         changed: false,

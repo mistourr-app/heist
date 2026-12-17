@@ -309,7 +309,9 @@ export const COPY = Object.freeze({
     if (cell.type === CELL.EMPTY) return nearby(cell.adjacent);
 
     if (cell.type === CELL.GUARD) {
-      return t('descriptions.cell.guardTriggered');
+      return cell.triggered
+        ? t('descriptions.cell.guardTriggered')
+        : t('descriptions.cell.guardActive');
     }
     if (cell.type === CELL.CAMERA) {
       if (cell.zone === 'live') return t('descriptions.cell.cameraLive');

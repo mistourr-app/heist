@@ -34,6 +34,7 @@ import {
   TRACK_FADE_OUT,
   TRACK_FALLBACK_MS,
 } from './ana-track.js';
+import { artifactSlotIndex } from './artifact-flight.js';
 import { createBoardView, revealedCameraIndexes } from './board.js';
 import { COPY } from './copy.js';
 import {
@@ -127,6 +128,7 @@ export function createApp(root) {
   /** Invalidates in-flight animations when the run or floor changes. */
   let runEpoch = 0;
   const activeFlightLayers = new Set();
+  let artifactFlightSerial = 0;
   let flashTimes = [];
   let fieldFlashTimer = null;
   const alarmTicks = new Set();
@@ -481,6 +483,7 @@ export function createApp(root) {
 
   /** Drop every flight visual when its run/floor no longer exists. */
   function cancelFlights() {
+    artifactFlightSerial += 1;
     for (const layer of activeFlightLayers) {
       const animations = layer.getAnimations?.({ subtree: true }) ?? [];
       for (const animation of animations) animation.cancel();
@@ -1195,6 +1198,68 @@ export function createApp(root) {
     });
   }
 
+  /**
+   * Artifact collected on the floor (tap or safe): its icon flies from the
+   * cell to the matching HUD counter icon (#artifact-icons .hud-artifact).
+   * `delay` lets the safe flash/swap read before the artifact takes off.
+   * Reduced motion or missing geometry skips the flight; state is already
+   * applied and the cue plays once via the normal event feedback.
+   */
+  function startArtifactFlights(artifactEvents, { delay = 0 } = {}) {
+    if (
+      !artifactEvents?.length ||
+      prefersReducedMotion() ||
+      gameScreen.hidden
+    ) {
+      return false;
+    }
+    const targets = [
+      ...root.querySelectorAll('#artifact-icons .hud-artifact'),
+    ];
+    if (targets.length === 0) return false;
+    const floorArtifacts = currentFloor(run)?.artifactsTaken ?? 0;
+    const flights = [];
+    for (const artifactEvent of artifactEvents) {
+      const slotIndex = artifactSlotIndex(
+        artifactEvent,
+        floorArtifacts,
+        targets.length,
+      );
+      const target = targets[slotIndex];
+      const cell = gridMount.querySelector(
+        `.ds-cell[data-index="${artifactEvent.index}"]`,
+      );
+      const from = cell?.getBoundingClientRect();
+      const to = target?.getBoundingClientRect();
+      if (!from || !to || from.width === 0 || to.width === 0) continue;
+      flights.push({ from, to });
+    }
+    if (flights.length === 0) return false;
+
+    const epoch = runEpoch;
+    const serial = ++artifactFlightSerial;
+    animating = true;
+    const layer = createTrackedFlightLayer();
+    Promise.all(
+      flights.map(({ from, to }, order) =>
+        flyIcon(layer, 'artifact', from, to, {
+          delay: delay + order * 140,
+          duration: 340,
+        }),
+      ),
+    ).then(() => {
+      discardFlightLayer(layer);
+      if (serial !== artifactFlightSerial) return;
+      if (epoch !== runEpoch) {
+        animating = false;
+        return;
+      }
+      animating = false;
+      if (pendingAutoUnlock) autoUnlockIfNeeded();
+    });
+    return true;
+  }
+
   function pickPrimaryEvent(events) {
     if (!events || events.length === 0) return null;
     if (events.length === 1) return events[0];
@@ -1274,6 +1339,14 @@ export function createApp(root) {
       !prefersReducedMotion()
     ) {
       board.pulseCascade(opened);
+    }
+    const artifactEvents = events.filter(
+      (item) => item?.type === EVENT.ARTIFACT,
+    );
+    if (artifactEvents.length > 0) {
+      startArtifactFlights(artifactEvents, {
+        delay: artifactEvents.some((item) => item.keyUsed) ? 160 : 0,
+      });
     }
 
     if (event) {
@@ -1534,10 +1607,7 @@ export function createApp(root) {
       return;
     }
 
-    if (
-      (cell.type === CELL.GUARD || cell.type === CELL.CAMERA) &&
-      !cell.triggered
-    ) {
+    if (cell.type === CELL.CAMERA && !cell.triggered) {
       apply(openCell(run, index));
       return;
     }

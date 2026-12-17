@@ -132,6 +132,7 @@ export const en = {
     },
     cell: {
       guardTriggered: 'Guard. Already triggered.',
+      guardActive: 'Guard. Active.',
       cameraTriggered: 'Camera. Already triggered.',
       cameraLive: 'Camera. Zone is live.',
       cameraSpent: 'Camera. Zone is spent.',

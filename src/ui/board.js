@@ -84,7 +84,9 @@ export function revealedCameraIndexes(floor) {
 export function threatStateFor(cell, floor) {
   if (!cell || cell.revealed !== true) return null;
   if (cell.type === CELL.GUARD) {
-    return cell.triggered === true ? 'neutralized' : 'active';
+    // A guard is never neutralized: it stays an active threat even after it
+    // has fired once.
+    return 'active';
   }
   if (cell.type === CELL.CAMERA) {
     if (floor?.neutralized === true || cell.zone === 'spent') {

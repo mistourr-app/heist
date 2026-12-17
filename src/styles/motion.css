@@ -36,6 +36,10 @@
   color: var(--key-green);
 }
 
+.flight-icon[data-icon="artifact"] {
+  color: var(--artifact-yellow);
+}
+
 .flight-icon[data-icon="objectPlan"],
 .flight-icon[data-icon="enemyPlan"] {
   color: var(--plan-blue);
