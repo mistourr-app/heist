@@ -250,18 +250,31 @@
 }
 
 /* Filled (Figma 2266:10989, same for Key / Object plan / Security plan):
-   Accent/Soft fill, Border/Accent 1px dashed stroke, Border/Accent icon and
+   Quiet Grid Blue/100 fill, Blue/300 1px dashed stroke, Blue/300 icon and
    label. No per-type slot tone; the 119x42 box stays identical to empty. */
 #slots.hud-slots .ds-slot.is-filled {
   border-style: dashed;
-  border-color: var(--ds-border-accent);
-  background: var(--ds-accent-soft);
-  --ds-focus-ring: var(--ds-border-accent);
+  border-color: var(--ds-palette-blue-300);
+  background: var(--ds-palette-blue-100);
+  --ds-focus-ring: var(--ds-palette-blue-300);
 }
 
 #slots.hud-slots .ds-slot.is-filled .ds-slot__icon,
 #slots.hud-slots .ds-slot.is-filled .ds-slot__label {
-  color: var(--ds-border-accent);
+  color: var(--ds-palette-blue-300);
+}
+
+/* Dark theme: Blue/300 is too close to the Blue/100 fill, so stroke and
+   icon/label step up to Blue/500 (#8fb0be on #28363b = 5.4:1). */
+[data-ds-theme="casing-dark"] #slots.hud-slots .ds-slot.is-filled {
+  border-color: var(--ds-palette-blue-500);
+  background: var(--ds-palette-blue-100);
+  --ds-focus-ring: var(--ds-palette-blue-500);
+}
+
+[data-ds-theme="casing-dark"] #slots.hud-slots .ds-slot.is-filled .ds-slot__icon,
+[data-ds-theme="casing-dark"] #slots.hud-slots .ds-slot.is-filled .ds-slot__label {
+  color: var(--ds-palette-blue-500);
 }
 
 /* Pressed: sunken paper when empty; filled keeps its semantic fill. */
@@ -270,7 +283,7 @@
 }
 
 #slots.hud-slots .ds-slot.is-filled:active {
-  background: var(--ds-accent-soft);
+  background: var(--ds-palette-blue-100);
 }
 
 #slots.hud-slots .ds-slot.is-spent {
