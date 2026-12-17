@@ -51,10 +51,32 @@ function iconForCell(cell) {
     if (cell.planType === PLAN_TYPE.GUARD) return 'enemyPlan';
     return 'objectPlan';
   }
-  if (cell.type === CELL.SIREN) {
-    return cell.disabled ? 'sirenOff' : 'siren';
-  }
   return ICON_FOR_TYPE[cell.type] ?? null;
+}
+
+/**
+ * Visual state of a revealed threat (Figma 2266:11820). Hidden cells and
+ * non-threats return null; neutralized threats use the restrained rose fill
+ * with no slash, active threats use the alert fill with the accent-ink glyph.
+ */
+export function threatStateFor(cell, floor) {
+  if (!cell || cell.revealed !== true) return null;
+  if (cell.type === CELL.GUARD) {
+    return cell.triggered === true ? 'neutralized' : 'active';
+  }
+  if (cell.type === CELL.CAMERA) {
+    if (floor?.neutralized === true || cell.zone === 'spent') {
+      return 'neutralized';
+    }
+    return cell.zone === 'live' ? 'active' : null;
+  }
+  if (cell.type === CELL.SIREN) {
+    if (cell.disabled === true || cell.triggered === true) {
+      return 'neutralized';
+    }
+    return 'active';
+  }
+  return null;
 }
 
 /**
@@ -180,6 +202,10 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
       if (cell.type === CELL.SIREN && cell.disabled) {
         button.classList.add('is-siren-off');
       }
+      const threatState = threatStateFor(cell, floor);
+      if (threatState) {
+        button.classList.add(`is-threat-${threatState}`);
+      }
       if (cell.type === CELL.BREATHER && cell.taken) {
         button.classList.add('is-breather-taken');
       }
@@ -223,14 +249,6 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     const floor = currentFloor(run);
     const field = mount.parentElement;
     if (!field) return;
-    if (floor.index === 2) {
-      mount.dataset.layout = 'fill';
-      mount.style.width = '';
-      mount.style.height = '';
-      mount.style.removeProperty('--ds-cell-size');
-      return;
-    }
-
     const width = field.clientWidth;
     const height = field.clientHeight;
     const cellWidth =
@@ -238,6 +256,16 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     const cellHeight =
       (height - GRID_BORDER * 2 - (floor.rows - 1) * GRID_GAP) / floor.rows;
     const cell = Math.max(0, Math.min(cellWidth, cellHeight));
+    if (floor.index === 2) {
+      mount.dataset.layout = 'fill';
+      mount.style.width = '';
+      mount.style.height = '';
+      // The fill grid has no fixed width/height, but cell glyph sizing still
+      // needs the cell edge (min of the measured column and row pitch).
+      mount.style.setProperty('--ds-cell-size', `${cell}px`);
+      return;
+    }
+
     mount.dataset.layout = 'boxed';
     mount.style.width = `${
       GRID_BORDER * 2 + floor.cols * cell + (floor.cols - 1) * GRID_GAP

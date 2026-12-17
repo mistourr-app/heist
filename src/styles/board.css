@@ -75,6 +75,45 @@
   --ds-focus-ring: var(--cell-ink);
 }
 
+/* Threat states (Figma 2266:11820). Neutralized cells use raw values in the
+   Figma file, not a DS variable yet: keep them as project-scoped, light-theme
+   local properties; dark derives a muted rose-burgundy from the tokens. */
+#grid {
+  --threat-neutral-bg: #b48388;
+  --threat-neutral-fg: #d8c5c7;
+}
+
+[data-ds-theme="casing-dark"] #grid {
+  --threat-neutral-bg: color-mix(
+    in srgb,
+    var(--ds-game-alert) 45%,
+    var(--ds-bg-canvas)
+  );
+  --threat-neutral-fg: color-mix(
+    in srgb,
+    var(--ds-game-alert) 85%,
+    var(--ds-bg-canvas)
+  );
+}
+
+/* Active threat: alert fill and accent-ink glyph, no extra stroke. */
+#grid .ds-cell.is-threat-active {
+  --ds-cell-bg: var(--ds-game-alert);
+  --ds-cell-fg: var(--ds-accent-ink);
+  --ds-focus-ring: var(--ds-accent-ink);
+  background: var(--ds-game-alert);
+  color: var(--ds-accent-ink);
+}
+
+/* Neutralized threat: restrained rose fill, lighter glyph, no slash. */
+#grid .ds-cell.is-threat-neutralized {
+  --ds-cell-bg: var(--threat-neutral-bg);
+  --ds-cell-fg: var(--threat-neutral-fg);
+  --ds-focus-ring: var(--threat-neutral-fg);
+  background: var(--threat-neutral-bg);
+  color: var(--threat-neutral-fg);
+}
+
 /* Threat badge: a boxed corner number, not a bare annotation. */
 #grid .cell-badge {
   display: grid;
@@ -89,19 +128,18 @@
   pointer-events: none;
 }
 
+/* The 24x24 icon frame is the icon's real size: stretch the whole square to
+   the cell on every floor and layout. Corner-numbered cells keep the same
+   100% glyph; the opaque paper badge sits above it (z-index 2), so the number
+   stays readable without shrinking or offsetting the icon. */
+#grid .ds-cell__icon {
+  width: var(--ds-cell-size, 40px);
+  height: var(--ds-cell-size, 40px);
+}
+
 #grid .has-corner .ds-cell__icon {
-  width: 15px;
-  height: 15px;
-}
-
-#grid[data-layout="boxed"] .has-corner .ds-cell__icon {
-  transform: translate(2px, 2px);
-}
-
-/* On the dense fill grid the badge needs a reserved corner. Move the glyph
-   instead of changing DS cell padding. */
-#grid[data-layout="fill"] .has-corner .ds-cell__value {
-  transform: translate(4px, 4px);
+  width: var(--ds-cell-size, 40px);
+  height: var(--ds-cell-size, 40px);
 }
 
 /* Experimental V1 camera zone. The markers are shapes (diamond, ring, dot,
@@ -136,40 +174,8 @@
   pointer-events: none;
 }
 
-#grid .ds-cell.is-zone-spent {
-  --ds-cell-fg: var(--ds-cell-note);
-  box-shadow: inset 0 0 0 1px var(--ds-cell-note);
-}
-
-#grid .ds-cell.is-zone-spent::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 68%;
-  height: 1px;
-  background: var(--enemy-red);
-  transform: translate(-50%, -50%) rotate(-45deg);
-  pointer-events: none;
-}
-
-/* Siren deactivated by an Object plan: muted ink, crossed-out glyph, still in
-   the numbers. */
-#grid .ds-cell.is-siren-off {
-  --ds-cell-fg: var(--ds-cell-note);
-}
-
-#grid .ds-cell.is-siren-off::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 68%;
-  height: 1px;
-  background: var(--enemy-red);
-  transform: translate(-50%, -50%) rotate(-45deg);
-  pointer-events: none;
-}
+/* Spent cameras and disabled sirens share the neutralized threat state above;
+   they keep their corner numbers and have no diagonal slash. */
 
 /* Siren v2: recalculated numbers flash once (120-200 ms; reduced motion:
    instant, the number and aria update anyway). */

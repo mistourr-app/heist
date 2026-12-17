@@ -17,12 +17,14 @@
 .hud-stats.ds-appbar__stat-group {
   flex-wrap: nowrap;
   align-items: center;
-  gap: 14px;
+  gap: var(--ds-space-1);
+  min-width: 0;
 }
 
 .hud-stats .ds-appbar__stat {
+  flex: 0 0 auto;
   align-items: baseline;
-  gap: var(--ds-space-1);
+  gap: 2px;
 }
 
 .hud-stats .ds-appbar__stat-label {
@@ -43,8 +45,29 @@
   color: var(--ds-game-alert);
 }
 
-.hud-stat--artifacts {
-  align-items: center;
+/* Artifacts label shares the Floor/Alarm baseline. A hidden value-height strut
+   supplies that baseline (same font metrics as a stat value) while the 3 x
+   24 px marks are placed absolutely and centred on the 44 px HUD content box,
+   so they never drag the label down or push the row into the pause button. */
+.hud-stats .hud-stat--artifacts {
+  position: relative;
+  align-items: baseline;
+  gap: 2px;
+  padding-right: 68px;
+}
+
+.hud-stats .hud-stat--artifacts::after {
+  content: "0";
+  flex: 0 0 0;
+  width: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-family: var(--ds-font-family-mono);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--ds-font-weight-medium);
+  line-height: var(--ds-font-line-heading);
+  pointer-events: none;
 }
 
 .hud-stat--artifacts .ds-appbar__stat-label {
@@ -52,9 +75,13 @@
 }
 
 .hud-artifacts {
+  position: absolute;
+  top: 50%;
+  right: 0;
   display: flex;
   align-items: center;
   height: 24px;
+  margin-top: -12px;
   color: var(--ds-game-artifact);
 }
 
@@ -184,7 +211,7 @@
   min-height: 42px;
   padding: 0 6px;
   gap: var(--ds-space-1);
-  border-style: solid;
+  border-style: dashed;
   border-width: var(--ds-stroke-hair);
   border-color: var(--ds-border-strong);
   background: var(--ds-bg-canvas);
@@ -208,29 +235,33 @@
 #slots.hud-slots .ds-slot__label {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   color: var(--ds-text-muted);
   font-family: var(--ds-font-family-ui);
   font-size: var(--ds-font-size-sm);
   font-weight: var(--ds-font-weight-regular);
   line-height: var(--ds-font-line-heading);
   overflow-wrap: normal;
+  hyphens: manual;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-overflow: clip;
+  white-space: normal;
   transition: color var(--ds-motion-duration-base) var(--ds-motion-ease-out);
 }
 
-/* Filled: semantic fill, paper icon and label, active-cell focus ring. */
+/* Filled (Figma 2266:10989, same for Key / Object plan / Security plan):
+   Accent/Soft fill, Border/Accent 1px dashed stroke, Border/Accent icon and
+   label. No per-type slot tone; the 119x42 box stays identical to empty. */
 #slots.hud-slots .ds-slot.is-filled {
-  border-color: var(--ds-cell-active-fg);
-  background: var(--ds-slot-tone, var(--ds-game-plan));
-  --ds-focus-ring: var(--ds-cell-active-fg);
+  border-style: dashed;
+  border-color: var(--ds-border-accent);
+  background: var(--ds-accent-soft);
+  --ds-focus-ring: var(--ds-border-accent);
 }
 
 #slots.hud-slots .ds-slot.is-filled .ds-slot__icon,
 #slots.hud-slots .ds-slot.is-filled .ds-slot__label {
-  color: var(--ds-cell-active-fg);
+  color: var(--ds-border-accent);
 }
 
 /* Pressed: sunken paper when empty; filled keeps its semantic fill. */
@@ -239,7 +270,7 @@
 }
 
 #slots.hud-slots .ds-slot.is-filled:active {
-  background: var(--ds-slot-tone, var(--ds-game-plan));
+  background: var(--ds-accent-soft);
 }
 
 #slots.hud-slots .ds-slot.is-spent {
@@ -279,6 +310,60 @@
   font-size: var(--ds-font-size-lg);
   font-weight: var(--ds-font-weight-regular);
   line-height: var(--ds-font-line-text);
+}
+
+/* 360 width: RU labels ("Артефакты", "Тревога") only fit with one compact step;
+   nothing shrinks below the 11 px floor or below the 15 px value minimum. */
+@media (max-width: 389px) {
+  .hud-stats.ds-appbar__stat-group {
+    gap: 2px;
+  }
+
+  .hud-stats .ds-appbar__stat-label {
+    font-size: 11px;
+  }
+
+  .hud-stats .ds-appbar__stat-value,
+  .hud-stats .hud-stat--artifacts::after {
+    font-size: 15px;
+  }
+
+  /* Slot label on 360: give the text enough width for "безопасности" on line
+     two without breaking the word (109.34 - 8 - 18 - 3 = 80.34 px at 11px). */
+  #slots.hud-slots .ds-slot {
+    padding: 0 4px;
+    gap: 3px;
+  }
+
+  #slots.hud-slots .ds-slot__label {
+    font-size: 11px;
+  }
+}
+
+/* Two- and three-digit alarm values (30/100, 100/100) take one more compact
+   step so the row never reaches the pause button. */
+#hud.hud--long-values .hud-stats.ds-appbar__stat-group {
+  gap: 2px;
+}
+
+#hud.hud--long-values .hud-stats .ds-appbar__stat-label {
+  font-size: 11px;
+}
+
+#hud.hud--long-values .hud-stats .ds-appbar__stat-value,
+#hud.hud--long-values .hud-stats .hud-stat--artifacts::after {
+  font-size: 15px;
+}
+
+@media (max-width: 389px) {
+  #hud.hud--long-values .hud-stats.ds-appbar__stat-group {
+    gap: 0;
+  }
+
+  #hud.hud--long-values .hud-stats .ds-appbar__stat-value,
+  #hud.hud--long-values .hud-stats .hud-stat--artifacts::after {
+    font-size: 13px;
+  }
 }
 
 /* 200% reflow: one stats row keeps values and artifact marks, labels are in aria. */

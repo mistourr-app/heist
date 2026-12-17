@@ -121,6 +121,9 @@ export function createHud(root, { onPause, onSlot } = {}) {
     );
     const alarmValue = COPY.alarmValue(run.alarm, run.alarmMax);
     refs.alarm.textContent = alarmValue;
+    // Longer values (e.g. 30/100, 100/100) need the compact stats step so the
+    // row stays inside the HUD and clear of the pause button (hud.css).
+    refs.hud.classList.toggle('hud--long-values', alarmValue.length > 5);
     refs.alarmStat.setAttribute(
       'aria-label',
       `${COPY.alarmLabel} ${alarmValue}`,

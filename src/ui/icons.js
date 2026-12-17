@@ -1,7 +1,8 @@
 /**
  * Game icon set. Figma "Icons Flatten" glyphs (viewBox 0 0 24 24, one or
  * several fill paths), plus the legacy Phosphor Breather (viewBox 0 0 256 256).
- * There is no runtime dependency. See CREDITS.md.
+ * The 24x24 frame is the icon's real size; the board scales the whole frame to
+ * the cell. There is no runtime dependency. See CREDITS.md.
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
