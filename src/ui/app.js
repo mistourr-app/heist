@@ -1256,12 +1256,17 @@ export function createApp(root) {
     autoUnlockIfNeeded();
   }
 
+  /**
+   * Any tap on a still-closed safe while the key is held must go through the
+   * key flight, whether the safe is hidden, marked or already revealed: the
+   * engine opens a hidden safe with the key immediately, so calling it before
+   * the flight lands would swap the safe for the artifact too early.
+   */
   function isKeyUse(cell) {
     return (
       cell.type === CELL.SAFE &&
       !cell.taken &&
-      Boolean(run.inventory.key) &&
-      (cell.revealed || cell.marked)
+      Boolean(run.inventory.key)
     );
   }
 
