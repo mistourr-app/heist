@@ -1,0 +1,186 @@
+/*
+ * How to play sheet. Local .how-* classes on Quiet Grid tokens; the vendor
+ * quiet-grid files are never edited here.
+ */
+
+.how-body {
+  --how-icon-box: 20px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.how-body:focus-visible {
+  outline-offset: -2px;
+}
+
+.how-section {
+  min-width: 0;
+}
+
+.how-section + .how-section {
+  margin-top: var(--ds-space-4);
+  padding-top: var(--ds-space-4);
+  border-top: var(--ds-stroke-hair) solid var(--ds-border-line);
+}
+
+.how-body .how-section__title {
+  margin: 0;
+  color: var(--ds-text-primary);
+  font-family: var(--ds-font-family-ui);
+  font-size: var(--ds-font-size-lg);
+  font-weight: var(--ds-font-weight-semibold);
+  line-height: var(--ds-font-line-heading);
+}
+
+.how-body .how-text {
+  margin: var(--ds-space-1) 0 0;
+  color: var(--ds-text-muted);
+  font-size: var(--ds-font-size-md);
+  line-height: var(--ds-font-line-text);
+}
+
+.how-body .how-list {
+  margin: var(--ds-space-1) 0 0;
+  padding-left: var(--ds-space-4);
+  color: var(--ds-text-muted);
+  font-size: var(--ds-font-size-md);
+  line-height: var(--ds-font-line-text);
+}
+
+.how-body .how-list__item + .how-list__item {
+  margin-top: var(--ds-space-1);
+}
+
+.how-body .how-group__title {
+  margin: var(--ds-space-3) 0 0;
+  color: var(--ds-text-primary);
+  font-family: var(--ds-font-family-ui);
+  font-size: var(--ds-font-size-md);
+  font-weight: var(--ds-font-weight-semibold);
+  line-height: var(--ds-font-line-heading);
+}
+
+.how-legend {
+  display: flex;
+  flex-direction: column;
+  margin: var(--ds-space-1) 0 0;
+  padding: 0;
+}
+
+.how-entry {
+  min-width: 0;
+  padding: var(--ds-space-2) 0;
+  border-top: var(--ds-stroke-hair) solid var(--ds-border-line);
+}
+
+.how-entry:first-child {
+  border-top: 0;
+}
+
+.how-entry__term {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--ds-text-primary);
+  font-size: var(--ds-font-size-md);
+  font-weight: var(--ds-font-weight-semibold);
+  line-height: var(--ds-font-line-heading);
+}
+
+.how-entry__name {
+  min-width: 0;
+}
+
+.how-entry__text {
+  margin: var(--ds-space-1) 0 0 calc(var(--how-icon-box) + var(--ds-space-2));
+  color: var(--ds-text-muted);
+  font-size: var(--ds-font-size-sm);
+  line-height: var(--ds-font-line-text);
+}
+
+.how-entry__icon,
+.how-glyph {
+  flex: 0 0 auto;
+  inline-size: var(--how-icon-box);
+  block-size: var(--how-icon-box);
+}
+
+.how-entry__icon {
+  display: block;
+  color: var(--ds-text-primary);
+}
+
+.how-entry__icon--enemy {
+  color: var(--ds-game-enemy);
+}
+
+.how-entry__icon--key {
+  color: var(--ds-game-key);
+}
+
+.how-entry__icon--exit {
+  color: var(--ds-game-exit);
+}
+
+.how-entry__icon--artifact {
+  color: var(--ds-game-artifact);
+}
+
+.how-entry__icon--plan {
+  color: var(--ds-game-plan);
+}
+
+.how-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.how-glyph--zone::before {
+  content: '';
+  box-sizing: border-box;
+  inline-size: 8px;
+  block-size: 8px;
+  border: var(--ds-stroke-hair) solid var(--ds-game-enemy);
+  transform: rotate(45deg);
+}
+
+.how-glyph--mark {
+  position: relative;
+}
+
+.how-glyph--mark::before {
+  content: '';
+  box-sizing: border-box;
+  inline-size: 12px;
+  block-size: 12px;
+  border: var(--ds-stroke-hair) solid var(--ds-text-primary);
+  border-radius: 50%;
+}
+
+.how-glyph--mark::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  inline-size: 3px;
+  block-size: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: var(--ds-text-primary);
+}
+
+.how-body .how-note {
+  margin: var(--ds-space-2) 0 0;
+  color: var(--ds-text-muted);
+  font-size: var(--ds-font-size-sm);
+  line-height: var(--ds-font-line-text);
+}
+
+@media (max-width: 380px) {
+  .how-entry__text {
+    margin-left: 0;
+  }
+}

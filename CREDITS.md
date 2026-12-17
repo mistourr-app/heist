@@ -13,18 +13,25 @@
 - Owner approved: 2026-12-04.
 - Full ledger, verification note и removal plan: [`docs/10-credits.md`](docs/10-credits.md).
 
-## Phosphor Icons
+## Game icons
 
-The cell and inventory icons are vendored inline from
+- **Figma SUM `Icons Flatten` (24×24, multi-path):** `guard`, `camera`, `key`,
+  `objectPlan`, `enemyPlan`, `artifact`, `artifactEmpty`, `entry`, `exit`,
+  `safe`, `breaker`, `siren`, `sirenOff` — inlined into `src/ui/icons.js`
+  from the SUM file, page Quiet, section `2264:743` (2026-12-17).
+- **`breather`** keeps the legacy Phosphor `assets/fill` path (256 grid,
+  Phosphor Icons, MIT) until Director supplies the new glyph.
+
+## Phosphor Icons (legacy Breather)
+
+The remaining legacy glyph is vendored inline from
 [Phosphor Icons](https://phosphoricons.com/), `assets/fill` set.
 
 Copyright (c) 2023 Phosphor Icons  
 License: MIT  
 Source: <https://github.com/phosphor-icons/core>
 
-Icons used: `user-fill` (guard), `camera-fill`, `key-fill`,
-`map-trifold-fill`, `crosshair-fill`, `diamond-fill`, `door-open-fill`,
-`sign-out-fill`, `lock-key-fill`.
+Icon still used: `breather` (three flowing ribbons; 256 grid).
 
 ```text
 MIT License

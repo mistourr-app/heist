@@ -33,6 +33,27 @@
   --cell-color: var(--cell-ink);
 }
 
+#grid .is-breather {
+  --cell-color: var(--cell-ink);
+}
+
+/* Breather after use: muted ink, crossed out, still numbered. */
+#grid .ds-cell.is-breather-taken {
+  --ds-cell-fg: var(--ds-cell-note);
+}
+
+#grid .ds-cell.is-breather-taken::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 68%;
+  height: 1px;
+  background: var(--cell-ink);
+  transform: translate(-50%, -50%) rotate(-45deg);
+  pointer-events: none;
+}
+
 /* Siren v2: a threat, same enemy ink as guard/camera. */
 #grid .is-siren {
   --cell-color: var(--enemy-red);
@@ -132,7 +153,7 @@
   pointer-events: none;
 }
 
-/* Siren deactivated by SILENCE PLAN: muted ink, crossed-out glyph, still in
+/* Siren deactivated by an Object plan: muted ink, crossed-out glyph, still in
    the numbers. */
 #grid .ds-cell.is-siren-off {
   --ds-cell-fg: var(--ds-cell-note);

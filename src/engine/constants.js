@@ -53,6 +53,7 @@ export const CELL = Object.freeze({
   CAMERA: 'camera',
   BREAKER: 'breaker',
   SIREN: 'siren',
+  BREATHER: 'breather',
 });
 
 /**
@@ -67,8 +68,10 @@ export const THREAT_TYPES = Object.freeze(
 export const PLAN_TYPE = Object.freeze({
   FLOOR: 'floor',
   GUARD: 'guard',
-  SILENCE: 'silence',
 });
+
+/** What an Object plan does on the next floor; picked per plan cell. */
+export const OBJECT_PLAN_OUTCOMES = Object.freeze(['key', 'exit', 'siren']);
 
 /** Floors that carry one breaker cell (F2 = 1, F3 = 2). */
 export const BREAKER_FLOORS = Object.freeze([1, 2]);
@@ -79,10 +82,15 @@ export const SIREN_FLOORS = Object.freeze([1, 2]);
 /** New guards spawned when a siren opens, per floor index (F2 = 2, F3 = 3). */
 export const SIREN_ADDED_GUARDS = Object.freeze([0, 2, 3]);
 
+/** Floors that carry one hidden breather cell (F2 = 1, F3 = 2). */
+export const BREATHER_FLOORS = Object.freeze([1, 2]);
+
+/** Alarm lowered by a breather, never below zero. */
+export const BREATHER_ALARM = 30;
+
 export const PLAN_SLOT = Object.freeze({
   OBJECT: 'object',
   ENEMY: 'enemy',
-  SILENCE: 'silence',
 });
 
 export const PHASE = Object.freeze({
@@ -106,6 +114,7 @@ export const EVENT = Object.freeze({
   EXIT_FOUND: 'exit-found',
   EXIT_LOCKED: 'exit-locked',
   BREAKER: 'breaker',
+  BREATHER: 'breather',
   FLOOR_ADVANCE: 'floor-advance',
   WON: 'won',
   ALREADY_OPEN: 'already-open',

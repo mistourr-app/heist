@@ -35,7 +35,6 @@ export function status(run) {
     keyFound: run.inventory.key,
     objectPlanFound: run.inventory.objectPlan,
     enemyPlanFound: run.inventory.enemyPlan,
-    silencePlanFound: run.inventory.silencePlan,
     lossCause: run.lossCause,
     camerasOff: floor.neutralized === true,
     marked,
@@ -107,6 +106,7 @@ export function cellView(run, index) {
     revealed: cell.revealed,
     marked: cell.marked,
     planType: cell.planType,
+    planOutcome: cell.planOutcome ?? null,
     taken: cell.taken,
     triggered: cell.triggered,
     revealedByPlan: cell.revealedByPlan,
@@ -125,6 +125,7 @@ export function cellView(run, index) {
         cell.type === CELL.SAFE ||
         cell.type === CELL.PLAN ||
         cell.type === CELL.BREAKER ||
+        cell.type === CELL.BREATHER ||
         (cell.type === CELL.SIREN && cell.disabled === true))
         ? cell.adjacent
         : null,

@@ -34,6 +34,7 @@ import {
 } from './alarm-feedback.js';
 import { casingCueKit, CUE } from './feedback-kit.js';
 import { createHud } from './hud.js';
+import { renderHowToPlay } from './howToPlay.js';
 import { homeRunModel } from './home-model.js';
 import { getLocale, initI18n, localeFromSearch, t } from '../i18n/index.js';
 import {
@@ -92,6 +93,7 @@ export function createApp(root) {
   const homeContinueMeta = root.querySelector('#home-continue-meta');
   const settingsDialog = root.querySelector('#settings');
   const howDialog = root.querySelector('#how-to-play');
+  const howBody = root.querySelector('#how-body');
   const pauseDialog = root.querySelector('#pause');
   const pauseMeta = root.querySelector('#pause-meta');
   const pauseResume = root.querySelector('#pause-resume');
@@ -234,8 +236,7 @@ export function createApp(root) {
     setText(root, '#settings-title', COPY.settingsTitle);
     setText(root, '#settings-done', COPY.close);
     setText(root, '#how-title', COPY.howToPlayTitle);
-    const howBody = root.querySelector('#how-body');
-    if (howBody) howBody.innerHTML = COPY.howToPlayBody;
+    renderHowToPlay(howBody);
     setText(root, '#how-done', COPY.close);
     for (const selector of ['#settings-close', '#how-close', '#confirm-close']) {
       root.querySelector(selector)?.setAttribute('aria-label', COPY.close);
@@ -725,6 +726,18 @@ export function createApp(root) {
       case EVENT.BREAKER:
         message = COPY.breaker(event.alarm ?? run.alarm, run.alarmMax);
         break;
+      case EVENT.BREATHER: {
+        const alarm = event.alarm ?? run.alarm;
+        const drop = event.drop ?? 0;
+        if (event.zoneDelta > 0) {
+          return drop > 0
+            ? COPY.breatherZone(drop, event.zoneDelta, alarm, run.alarmMax)
+            : COPY.breatherZeroZone(event.zoneDelta, alarm, run.alarmMax);
+        }
+        return drop > 0
+          ? COPY.breather(drop, alarm, run.alarmMax)
+          : COPY.breatherZero(alarm, run.alarmMax);
+      }
       case EVENT.KEY_FOUND:
         message = COPY.keyFound;
         break;
@@ -979,6 +992,7 @@ export function createApp(root) {
   function openHowTo({ fromPause = false } = {}) {
     feedback.unlock();
     playCue(CUE.settingsOpen);
+    renderHowToPlay(howBody);
     sheetReturnToPause = Boolean(fromPause && paused);
     if (pauseDialog.open) pauseDialog.close();
     if (!howDialog.open) howDialog.showModal();
@@ -1060,9 +1074,10 @@ export function createApp(root) {
     if (!event) return;
     const zoneAddsAlarm = event.zoneDelta > 0;
     if (
-      event.type !== EVENT.GUARD &&
-      event.type !== EVENT.CAMERA &&
-      !zoneAddsAlarm
+      event.type === EVENT.BREATHER ||
+      (event.type !== EVENT.GUARD &&
+        event.type !== EVENT.CAMERA &&
+        !zoneAddsAlarm)
     ) {
       return;
     }
@@ -1232,12 +1247,14 @@ export function createApp(root) {
       const beforeCell = beforeFloor.cells[index];
       const afterCell = afterFloor.cells[index];
       if (beforeCell.revealed || !afterCell.revealed) continue;
-      if (afterCell.type === CELL.KEY || afterCell.type === CELL.EXIT) {
+      if (
+        afterCell.type === CELL.KEY ||
+        afterCell.type === CELL.EXIT ||
+        (afterCell.type === CELL.SIREN && afterCell.disabled)
+      ) {
         targets.push({ index, kind: 'object' });
       } else if (afterCell.type === CELL.GUARD || afterCell.type === CELL.CAMERA) {
         targets.push({ index, kind: 'enemy' });
-      } else if (afterCell.type === CELL.SIREN && afterCell.disabled) {
-        targets.push({ index, kind: 'silence' });
       }
     }
     return targets;
@@ -1255,24 +1272,16 @@ export function createApp(root) {
     const targets = planTargets(before, outcome.run);
     const objectTarget = targets.find((target) => target.kind === 'object');
     const enemyTarget = targets.find((target) => target.kind === 'enemy');
-    const silenceTarget = targets.find((target) => target.kind === 'silence');
     const startObject = plans.objectPlan
       ? root.querySelector('#slot-object')?.getBoundingClientRect()
       : null;
     const startEnemy = plans.enemyPlan
       ? root.querySelector('#slot-enemy')?.getBoundingClientRect()
       : null;
-    const startSilence = plans.silencePlan
-      ? root.querySelector('#slot-silence')?.getBoundingClientRect()
-      : null;
     const objectFlight = Boolean(objectTarget && startObject);
     const enemyFlight = Boolean(enemyTarget && startEnemy);
-    const silenceFlight = Boolean(silenceTarget && startSilence);
-    // Edge: a floor without a siren still spends the plan; the glyph fades
-    // toward the top centre of the field.
-    const silenceFallback = !silenceTarget && Boolean(startSilence);
 
-    if (!objectFlight && !enemyFlight && !silenceFlight && !silenceFallback) {
+    if (!objectFlight && !enemyFlight) {
       apply(outcome);
       return;
     }
@@ -1282,28 +1291,23 @@ export function createApp(root) {
     const flightEpoch = runEpoch;
     if (objectFlight) hud.holdSlot('objectPlan', true);
     if (enemyFlight) hud.holdSlot('enemyPlan', true);
-    if (silenceFlight || silenceFallback) hud.holdSlot('silencePlan', true);
 
     const layer = createTrackedFlightLayer();
     const flights = [];
 
-    const schedule = (target, start, name, slot, delay, targetRect) => {
-      if (!target && !targetRect) {
+    const schedule = (target, start, name, slot, delay) => {
+      if (!target) {
         hud.holdSlot(slot, false);
         return;
       }
       if (!start) return;
-      let rect = targetRect ?? null;
-      let cover = null;
-      if (target) {
-        const cell = gridMount.querySelector(`.ds-cell[data-index="${target.index}"]`);
-        rect = cell?.getBoundingClientRect();
-        if (!rect || rect.width === 0) {
-          hud.holdSlot(slot, false);
-          return;
-        }
-        cover = addFlightCover(layer, rect);
+      const cell = gridMount.querySelector(`.ds-cell[data-index="${target.index}"]`);
+      const rect = cell?.getBoundingClientRect();
+      if (!rect || rect.width === 0) {
+        hud.holdSlot(slot, false);
+        return;
       }
+      const cover = addFlightCover(layer, rect);
       playCue(CUE.planFlight, delay / 1000);
       feedback.vibrate(CUE.planFlight);
       flights.push(
@@ -1317,16 +1321,6 @@ export function createApp(root) {
       );
     };
 
-    const fieldFallbackRect = () => {
-      const rect = gridMount.getBoundingClientRect();
-      return {
-        left: rect.left + rect.width / 2 - 12,
-        top: rect.top + 6,
-        width: 24,
-        height: 24,
-      };
-    };
-
     schedule(objectTarget, startObject, 'objectPlan', 'objectPlan', 0);
     schedule(
       enemyTarget,
@@ -1335,19 +1329,10 @@ export function createApp(root) {
       'enemyPlan',
       objectFlight && enemyFlight ? 150 : 0,
     );
-    schedule(
-      silenceTarget,
-      startSilence,
-      'silencePlan',
-      'silencePlan',
-      objectFlight || enemyFlight ? 300 : 0,
-      silenceFallback ? fieldFallbackRect() : undefined,
-    );
 
     Promise.all(flights).then(() => {
       if (objectFlight) hud.holdSlot('objectPlan', false);
       if (enemyFlight) hud.holdSlot('enemyPlan', false);
-      if (silenceFlight || silenceFallback) hud.holdSlot('silencePlan', false);
       discardFlightLayer(layer);
       if (flightEpoch !== runEpoch) return;
       animating = false;

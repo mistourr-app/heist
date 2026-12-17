@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1c1b18" media="(prefers-color-scheme: dark)">
   <meta name="description" content="A quiet heist. Floors, keys and a safe, taken in order. Offline, no accounts, no noise.">
   <meta name="app-env" content="production">
-  <meta name="app-build" content="540f3903bd">
+  <meta name="app-build" content="d2e1988e22">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="A Quiet Heist">
@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="./src/styles/vendor/quiet-grid/theme-casing.css">
   <link rel="stylesheet" href="./src/styles/vendor/quiet-grid/theme-casing-dark.css">
   <link rel="stylesheet" href="./src/styles/vendor/quiet-grid/quiet-grid.css">
+  <link rel="stylesheet" href="./src/styles/how.css">
 
   <script>
     /* Resolve the stored theme and motion preference before first paint.
@@ -118,24 +119,20 @@
     </section>
 
     <section id="game-screen" class="game" hidden>
-      <header id="hud" class="ds-appbar ds-appbar--ruled">
+      <header id="hud" class="ds-appbar hud-appbar">
         <div class="ds-appbar__center">
-          <p class="ds-appbar__stat-group">
-            <span id="floor-stat" class="ds-appbar__stat" role="group">
+          <p class="ds-appbar__stat-group hud-stats">
+            <span id="floor-stat" class="ds-appbar__stat hud-stat" role="group">
               <span id="floor-label" class="ds-appbar__stat-label" aria-hidden="true"></span>
               <span id="floor-value" class="ds-appbar__stat-value" aria-hidden="true"></span>
             </span>
-            <span id="alarm-stat" class="ds-appbar__stat" role="group">
+            <span id="alarm-stat" class="ds-appbar__stat hud-stat hud-stat--alarm" role="group">
               <span id="alarm-label" class="ds-appbar__stat-label" aria-hidden="true"></span>
               <span id="alarm-value" class="ds-appbar__stat-value" aria-hidden="true" data-ds-animate></span>
             </span>
-            <span id="artifact-stat" class="ds-appbar__stat" role="img">
+            <span id="artifact-stat" class="ds-appbar__stat hud-stat hud-stat--artifacts" role="img">
               <span id="artifact-label" class="ds-appbar__stat-label" aria-hidden="true"></span>
-              <span class="ds-appbar__stat-value ds-pips ds-pips--artifact" aria-hidden="true">
-                <span class="ds-pip ds-pip--diamond"></span>
-                <span class="ds-pip ds-pip--diamond"></span>
-                <span class="ds-pip ds-pip--diamond"></span>
-              </span>
+              <span id="artifact-icons" class="hud-artifacts" aria-hidden="true"></span>
             </span>
           </p>
         </div>
@@ -144,9 +141,12 @@
             <svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M9 5v14"/><path d="M15 5v14"/></svg>
           </button>
         </div>
+        <div id="alarm-bar" class="hud-alarm-bar" aria-hidden="true">
+          <span id="alarm-bar-fill" class="hud-alarm-bar__fill"></span>
+        </div>
       </header>
 
-      <div id="slots" class="ds-slots ds-slots--4" role="group">
+      <div id="slots" class="ds-slots hud-slots" role="group">
         <button id="slot-key" class="ds-slot ds-slot--key" type="button" data-state="empty">
           <span id="slot-key-icon" class="ds-slot__icon" aria-hidden="true"></span>
           <span id="slot-key-label" class="ds-slot__label"></span>
@@ -158,10 +158,6 @@
         <button id="slot-enemy" class="ds-slot ds-slot--plan" type="button" data-state="empty">
           <span id="slot-enemy-icon" class="ds-slot__icon" aria-hidden="true"></span>
           <span id="slot-enemy-label" class="ds-slot__label"></span>
-        </button>
-        <button id="slot-silence" class="ds-slot ds-slot--plan ds-slot--silence" type="button" data-state="empty">
-          <span id="slot-silence-icon" class="ds-slot__icon" aria-hidden="true"></span>
-          <span id="slot-silence-label" class="ds-slot__label"></span>
         </button>
       </div>
 
@@ -294,7 +290,7 @@
           <svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </header>
-      <div id="how-body" class="ds-dialog__body ds-prose"></div>
+      <div id="how-body" class="ds-dialog__body ds-prose how-body" tabindex="0" role="region" aria-labelledby="how-title"></div>
       <footer class="ds-dialog__footer">
         <button id="how-done" class="ds-button ds-button--secondary ds-button--block" type="button"></button>
       </footer>

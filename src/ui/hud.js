@@ -3,47 +3,60 @@ import { COPY } from './copy.js';
 import { createIcon } from './icons.js';
 
 /**
- * HUD composition: one appbar stats line (floor, alarm, artifacts), pause,
- * four inventory buttons and one status line. No brand, no bottom bar.
+ * HUD composition: labels + values (floor, alarm, artifacts), alarm progress
+ * bar, pause, three inventory slots and one status line. No brand, no bottom
+ * bar.
  */
 export function createHud(root, { onPause, onSlot } = {}) {
   const refs = {
+    hud: root.querySelector('#hud'),
     floorStat: root.querySelector('#floor-stat'),
     floorLabel: root.querySelector('#floor-label'),
     floor: root.querySelector('#floor-value'),
     alarmStat: root.querySelector('#alarm-stat'),
     alarmLabel: root.querySelector('#alarm-label'),
     alarm: root.querySelector('#alarm-value'),
+    alarmBarFill: root.querySelector('#alarm-bar-fill'),
     artifactStat: root.querySelector('#artifact-stat'),
     artifactLabel: root.querySelector('#artifact-label'),
-    artifactPips: [...root.querySelectorAll('#artifact-stat .ds-pip')],
+    artifactIcons: root.querySelector('#artifact-icons'),
     pause: root.querySelector('#game-pause'),
     notice: root.querySelector('#notice'),
     slots: {
       key: root.querySelector('#slot-key'),
       objectPlan: root.querySelector('#slot-object'),
       enemyPlan: root.querySelector('#slot-enemy'),
-      silencePlan: root.querySelector('#slot-silence'),
     },
     icons: {
       key: root.querySelector('#slot-key-icon'),
       objectPlan: root.querySelector('#slot-object-icon'),
       enemyPlan: root.querySelector('#slot-enemy-icon'),
-      silencePlan: root.querySelector('#slot-silence-icon'),
     },
     labels: {
       key: root.querySelector('#slot-key-label'),
       objectPlan: root.querySelector('#slot-object-label'),
       enemyPlan: root.querySelector('#slot-enemy-label'),
-      silencePlan: root.querySelector('#slot-silence-label'),
     },
   };
 
-  const slots = ['key', 'objectPlan', 'enemyPlan', 'silencePlan'];
+  const slots = ['key', 'objectPlan', 'enemyPlan'];
   for (const slot of slots) {
     const icon = createIcon(slot, 'ds-icon');
     if (icon) refs.icons[slot].appendChild(icon);
     refs.slots[slot].addEventListener('click', () => onSlot?.(slot));
+  }
+
+  // Three artifact marks: 24 px each, filled when collected, outline otherwise.
+  const artifactItems = [];
+  for (let index = 0; index < 3; index += 1) {
+    const item = document.createElement('span');
+    item.className = 'hud-artifact';
+    const filled = createIcon('artifact', 'ds-icon hud-artifact__filled');
+    const empty = createIcon('artifactEmpty', 'ds-icon hud-artifact__empty');
+    if (filled) item.appendChild(filled);
+    if (empty) item.appendChild(empty);
+    refs.artifactIcons?.appendChild(item);
+    artifactItems.push(item);
   }
 
   let lastRun = null;
@@ -63,14 +76,12 @@ export function createHud(root, { onPause, onSlot } = {}) {
   refs.pause.addEventListener('click', () => onPause?.());
 
   const timers = new Map();
-  const stampTimers = new Map();
   let alarmPulseTimer = null;
   let previousSeed = null;
   let previous = {
     key: false,
     objectPlan: false,
     enemyPlan: false,
-    silencePlan: false,
   };
 
   function pulse(slot) {
@@ -88,20 +99,11 @@ export function createHud(root, { onPause, onSlot } = {}) {
     );
   }
 
-  /** Just-filled stamp pulse: tone 30% -> 14%, one short flash. */
-  function stamp(slot) {
-    const element = refs.slots[slot];
-    element.classList.remove('is-stamped');
-    void element.offsetWidth;
-    element.classList.add('is-stamped');
-    if (stampTimers.has(slot)) clearTimeout(stampTimers.get(slot));
-    stampTimers.set(
-      slot,
-      window.setTimeout(() => {
-        element.classList.remove('is-stamped');
-        stampTimers.delete(slot);
-      }, 240),
-    );
+  function updateAlarmBar(run) {
+    // Percentage of the real track width in the DOM; no fixed pixel maths.
+    const ratio = run.alarmMax > 0 ? run.alarm / run.alarmMax : 0;
+    const percent = Math.max(0, Math.min(100, ratio * 100));
+    refs.alarmBarFill.style.width = `${percent}%`;
   }
 
   function update(run) {
@@ -123,12 +125,13 @@ export function createHud(root, { onPause, onSlot } = {}) {
       'aria-label',
       `${COPY.alarmLabel} ${alarmValue}`,
     );
+    updateAlarmBar(run);
     refs.artifactStat.setAttribute(
       'aria-label',
       COPY.artifactAria(floor.artifactsTaken),
     );
-    refs.artifactPips.forEach((pip, index) => {
-      pip.classList.toggle('is-filled', index < floor.artifactsTaken);
+    artifactItems.forEach((item, index) => {
+      item.classList.toggle('is-collected', index < floor.artifactsTaken);
     });
 
     for (const slot of slots) {
@@ -142,10 +145,7 @@ export function createHud(root, { onPause, onSlot } = {}) {
         'aria-label',
         `${COPY.slotLabels[slot]}, ${COPY.slotState(filled)}`,
       );
-      if (sameRun) {
-        if (previous[slot] && !filled) pulse(slot);
-        else if (!previous[slot] && filled) stamp(slot);
-      }
+      if (sameRun && previous[slot] && !filled) pulse(slot);
     }
 
     previousSeed = run.seed;
@@ -153,7 +153,6 @@ export function createHud(root, { onPause, onSlot } = {}) {
       key: Boolean(run.inventory.key),
       objectPlan: Boolean(run.inventory.objectPlan),
       enemyPlan: Boolean(run.inventory.enemyPlan),
-      silencePlan: Boolean(run.inventory.silencePlan),
     };
   }
 
@@ -162,7 +161,7 @@ export function createHud(root, { onPause, onSlot } = {}) {
   }
 
   function holdSlot(slot, filled) {
-    refs.slots[slot].classList.toggle('is-filled', filled);
+    refs.slots[slot]?.classList.toggle('is-filled', filled);
   }
 
   function pulseAlarm(source) {

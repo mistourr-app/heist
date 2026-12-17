@@ -2,14 +2,15 @@
  * Pure run state and actions. No DOM, storage, timers or Math.random.
  *
  * A run is three floors. Each floor owns its board; alarm, artifacts and the
- * two-slot inventory live on the run. Actions return a new state plus an event
- * that the UI turns into copy and rendering.
+ * three-slot inventory live on the run. Actions return a new state plus an
+ * event that the UI turns into copy and rendering.
  */
 
 import {
   ALARM_MAX,
   ARTIFACT_TARGET,
   ARTIFACTS_PER_FLOOR,
+  BREATHER_ALARM,
   CAMERA_ALARM,
   CELL,
   COLUMNS_MAX,
@@ -19,6 +20,7 @@ import {
   EVENT,
   FIXED_FLOOR_DIMENSIONS,
   FLOOR_COUNT,
+  OBJECT_PLAN_OUTCOMES,
   PHASE,
   PLAN_SLOT,
   PLAN_TYPE,
@@ -30,6 +32,7 @@ import {
 import {
   countDanger,
   generateFloor,
+  objectPlanOutcomeFor,
   showsAdjacentNumber,
   threatAlarm,
 } from './floor.js';
@@ -41,7 +44,6 @@ import { hashSeed, mulberry32, nextInt, shuffle } from './rng.js';
  * @property {boolean} key
  * @property {boolean} objectPlan
  * @property {boolean} enemyPlan
- * @property {boolean} silencePlan
  */
 
 /**
@@ -273,6 +275,9 @@ function applyCameraZoneAfterOpen(before, index, outcome, hidden) {
         zoneDelta,
         zoneCount: zoneCameras.length,
         zones: zoneCameras,
+        ...(outcome.event?.drop !== undefined
+          ? { drop: outcome.event.drop }
+          : {}),
       },
     };
   }
@@ -359,28 +364,65 @@ function applySirenEffect(run, index) {
   };
 }
 
-function applyPlansToFloor(floor, inventory, seed, fromFloorIndex) {
+function objectPlanOutcome(sourceFloor, seed) {
+  if (!sourceFloor) return OBJECT_PLAN_OUTCOMES[0];
+  const index = sourceFloor.objectPlanIndex;
+  const cell =
+    Number.isInteger(index) && sourceFloor.cells
+      ? sourceFloor.cells[index]
+      : null;
+  if (cell && OBJECT_PLAN_OUTCOMES.includes(cell.planOutcome)) {
+    return cell.planOutcome;
+  }
+  // Legacy saves predate planOutcome: derive it with the same floor RNG.
+  return objectPlanOutcomeFor({
+    cols: sourceFloor.cols,
+    rows: sourceFloor.rows,
+    seed,
+    floorIndex: sourceFloor.index,
+  });
+}
+
+function applyPlansToFloor(floor, inventory, seed, sourceFloor) {
   const cells = floor.cells.map((cell) => ({ ...cell }));
   let key = false;
+  let outcome = null;
+  let sirenDisabled = false;
 
   if (inventory.objectPlan) {
-    const rng = mulberry32(
-      hashSeed(`casing:object-plan:${seed >>> 0}:${fromFloorIndex}:${floor.index}`),
-    );
-    const target = nextInt(rng, 2) === 0 ? floor.keyIndex : floor.exitIndex;
-    key = target === floor.keyIndex;
-    revealPlannedCell(cells, target, {
-      revealedByPlan: true,
-      ...(key ? { taken: true } : {}),
-    });
+    outcome = objectPlanOutcome(sourceFloor, seed);
+    if (outcome === 'key') {
+      key = true;
+      revealPlannedCell(cells, floor.keyIndex, {
+        revealedByPlan: true,
+        taken: true,
+      });
+    } else if (outcome === 'exit') {
+      revealPlannedCell(cells, floor.exitIndex, { revealedByPlan: true });
+    } else if (outcome === 'siren') {
+      // Never create a siren: only a siren already present on this floor.
+      const sirenIndex = floor.sirenIndex;
+      if (
+        sirenIndex !== null &&
+        sirenIndex !== undefined &&
+        cells[sirenIndex] &&
+        cells[sirenIndex].type === CELL.SIREN
+      ) {
+        revealPlannedCell(cells, sirenIndex, {
+          revealedByPlan: true,
+          disabled: true,
+        });
+        sirenDisabled = true;
+      }
+    }
   }
 
   if (inventory.enemyPlan) {
     const rng = mulberry32(
-      hashSeed(`casing:enemy-plan:${seed >>> 0}:${fromFloorIndex}:${floor.index}`),
+      hashSeed(`casing:enemy-plan:${seed >>> 0}:${sourceFloor?.index}:${floor.index}`),
     );
-    // ENEMY PLAN only picks from the original guard/camera set: guards that a
-    // siren added on a previous floor never exist here, and an already
+    // The Security plan only picks from the original guard/camera set: guards
+    // that a siren added on a previous floor never exist here, and an already
     // revealed threat is never double-revealed.
     const added = new Set(floor.addedGuards ?? []);
     const threats = [];
@@ -402,20 +444,12 @@ function applyPlansToFloor(floor, inventory, seed, fromFloorIndex) {
     }
   }
 
-  let silenceApplied = false;
-  if (inventory.silencePlan) {
-    const sirenIndex = floor.sirenIndex;
-    if (
-      sirenIndex !== null &&
-      cells[sirenIndex] &&
-      cells[sirenIndex].type === CELL.SIREN
-    ) {
-      revealPlannedCell(cells, sirenIndex, { disabled: true });
-      silenceApplied = true;
-    }
-  }
-
-  return { floor: { ...floor, cells }, key, silenceApplied };
+  return {
+    floor: { ...floor, cells },
+    key,
+    objectOutcome: outcome,
+    sirenDisabled,
+  };
 }
 
 /** Build a new three-floor run. */
@@ -455,7 +489,6 @@ export function createRun({
       key: false,
       objectPlan: false,
       enemyPlan: false,
-      silencePlan: false,
     },
     phase: PHASE.PLAYING,
     lossCause: null,
@@ -506,14 +539,13 @@ export function nextFloor(run) {
 
   const objectPlan = run.inventory.objectPlan;
   const enemyPlan = run.inventory.enemyPlan;
-  const silencePlan = run.inventory.silencePlan;
   const nextIndex = run.floorIndex + 1;
   const floors = run.floors.slice();
   const planned = applyPlansToFloor(
     floors[nextIndex],
     run.inventory,
     run.seed,
-    run.floorIndex,
+    run.floors[run.floorIndex],
   );
   floors[nextIndex] = planned.floor;
 
@@ -526,7 +558,6 @@ export function nextFloor(run) {
         key: planned.key,
         objectPlan: false,
         enemyPlan: false,
-        silencePlan: false,
       },
     },
     changed: true,
@@ -538,7 +569,8 @@ export function nextFloor(run) {
       plansApplied: {
         object: objectPlan,
         enemy: enemyPlan,
-        silence: planned.silenceApplied,
+        objectOutcome: planned.objectOutcome,
+        sirenDisabled: planned.sirenDisabled,
       },
     },
   };
@@ -762,9 +794,37 @@ export function openCell(run, index) {
     };
   }
 
+  if (cell.type === CELL.BREATHER) {
+    // Opens for 0. The alarm drops first (never below 0), then the ordinary
+    // live-zone check still runs for this cell.
+    const newAlarm = Math.max(0, run.alarm - BREATHER_ALARM);
+    const drop = run.alarm - newAlarm;
+    const next = updateCell(run, index, {
+      ...revealedPatch(),
+      taken: true,
+    });
+    return applyCameraZoneAfterOpen(
+      run,
+      index,
+      {
+        run: { ...next, alarm: newAlarm },
+        changed: true,
+        reason: null,
+        event: {
+          type: EVENT.BREATHER,
+          index,
+          drop,
+          alarm: newAlarm,
+          floor: run.floorIndex + 1,
+        },
+      },
+      true,
+    );
+  }
+
   if (cell.type === CELL.SIREN) {
     if (cell.disabled) {
-      // Deactivated by SILENCE PLAN: open from the floor start, inert.
+      // Deactivated by an Object plan: open from the floor start, inert.
       return {
         run,
         changed: false,
@@ -821,15 +881,8 @@ export function openCell(run, index) {
     const slot =
       cell.planType === PLAN_TYPE.FLOOR
         ? PLAN_SLOT.OBJECT
-        : cell.planType === PLAN_TYPE.SILENCE
-          ? PLAN_SLOT.SILENCE
-          : PLAN_SLOT.ENEMY;
-    const inventoryKey =
-      slot === PLAN_SLOT.OBJECT
-        ? 'objectPlan'
-        : slot === PLAN_SLOT.SILENCE
-          ? 'silencePlan'
-          : 'enemyPlan';
+        : PLAN_SLOT.ENEMY;
+    const inventoryKey = cell.planType === PLAN_TYPE.FLOOR ? 'objectPlan' : 'enemyPlan';
     return applyCameraZoneAfterOpen(
       run,
       index,

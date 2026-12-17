@@ -23,12 +23,8 @@ export const RUN_KEY = 'casing.run.v1';
 export const RUN_VERSION = 1;
 
 const CELL_TYPES = new Set(Object.values(CELL));
-const PLAN_TYPES = new Set([
-  null,
-  PLAN_TYPE.FLOOR,
-  PLAN_TYPE.GUARD,
-  PLAN_TYPE.SILENCE,
-]);
+const PLAN_TYPES = new Set([null, PLAN_TYPE.FLOOR, PLAN_TYPE.GUARD]);
+const PLAN_OUTCOMES = new Set([null, 'key', 'exit', 'siren']);
 const PHASES = new Set(Object.values(PHASE));
 const LOSS_CAUSES = new Set([null, 'guard', 'camera']);
 const SAFE_LANDINGS = new Set([null, '3x3', 'entry', 'cell']);
@@ -55,36 +51,50 @@ function isIndex(value, length) {
 
 function normalizeCell(value) {
   if (!isObject(value)) return null;
-  if (!CELL_TYPES.has(value.type)) return null;
+  // Legacy saves may still carry a Silence plan cell: drop the cell back to
+  // an empty cell of the same visibility instead of rejecting the whole run.
+  const legacySilence = value.type === CELL.PLAN && value.planType === 'silence';
+  const type = legacySilence ? CELL.EMPTY : value.type;
+  if (!CELL_TYPES.has(type)) return null;
   if (typeof value.revealed !== 'boolean') return null;
   if (typeof value.marked !== 'boolean') return null;
   if (!isInt(value.adjacent, 0, 8)) return null;
-  if (!PLAN_TYPES.has(value.planType ?? null)) return null;
+  const planType = legacySilence ? null : (value.planType ?? null);
+  if (!PLAN_TYPES.has(planType)) return null;
   if (typeof value.taken !== 'boolean') return null;
   if (typeof value.triggered !== 'boolean') return null;
   if (typeof value.revealedByPlan !== 'boolean') return null;
   let zone = value.zone ?? null;
   if (zone !== null && zone !== 'live' && zone !== 'spent') return null;
-  if (zone !== null && (value.type !== CELL.CAMERA || !value.revealed)) {
+  if (zone !== null && (type !== CELL.CAMERA || !value.revealed)) {
     return null;
   }
   const disabled = value.disabled ?? false;
   if (typeof disabled !== 'boolean') return null;
-  if (disabled && value.type !== CELL.SIREN) return null;
+  if (disabled && type !== CELL.SIREN) return null;
+  const planOutcome = value.planOutcome ?? null;
+  if (!PLAN_OUTCOMES.has(planOutcome)) return null;
+  if (
+    planOutcome !== null &&
+    (type !== CELL.PLAN || planType !== PLAN_TYPE.FLOOR)
+  ) {
+    return null;
+  }
   // Legacy saves predate camera zones: any camera already open there counts
   // as spent so it never creates a zone; hidden cameras open live.
-  if (zone === null && value.type === CELL.CAMERA && value.revealed) {
+  if (zone === null && type === CELL.CAMERA && value.revealed) {
     zone = 'spent';
   }
   return {
-    type: value.type,
+    type,
     revealed: value.revealed,
     marked: value.marked,
     adjacent: value.adjacent,
-    planType: value.planType ?? null,
-    taken: value.taken,
-    triggered: value.triggered,
-    revealedByPlan: value.revealedByPlan,
+    planType,
+    planOutcome,
+    taken: legacySilence ? false : value.taken,
+    triggered: legacySilence ? false : value.triggered,
+    revealedByPlan: legacySilence ? false : value.revealedByPlan,
     disabled,
     ...(zone !== null ? { zone } : {}),
   };
@@ -121,11 +131,7 @@ function normalizeFloor(value, expectedIndex) {
   ) {
     return null;
   }
-  // V2 optional fields: legacy floors have no silence plan and no siren.
-  const silencePlanIndex = value.silencePlanIndex ?? null;
-  if (silencePlanIndex !== null && !isIndex(silencePlanIndex, total)) {
-    return null;
-  }
+  // Legacy floors may still carry silencePlanIndex; it is ignored.
   const sirenIndex = value.sirenIndex ?? null;
   if (sirenIndex !== null && !isIndex(sirenIndex, total)) {
     return null;
@@ -174,13 +180,6 @@ function normalizeFloor(value, expectedIndex) {
   ) {
     return null;
   }
-  if (
-    silencePlanIndex !== null &&
-    (cells[silencePlanIndex].type !== CELL.PLAN ||
-      cells[silencePlanIndex].planType !== PLAN_TYPE.SILENCE)
-  ) {
-    return null;
-  }
   if (sirenIndex !== null && cells[sirenIndex].type !== CELL.SIREN) {
     return null;
   }
@@ -199,6 +198,13 @@ function normalizeFloor(value, expectedIndex) {
   }
   const hasBreaker = cells.some((cell) => cell.type === CELL.BREAKER);
   if (breakerIndex === null && hasBreaker) return null;
+  const breatherIndex = value.breatherIndex ?? null;
+  if (breatherIndex !== null) {
+    if (!isIndex(breatherIndex, total)) return null;
+    if (cells[breatherIndex].type !== CELL.BREATHER) return null;
+  }
+  const hasBreather = cells.some((cell) => cell.type === CELL.BREATHER);
+  if (breatherIndex === null && hasBreather) return null;
 
   return {
     index: expectedIndex,
@@ -213,13 +219,13 @@ function normalizeFloor(value, expectedIndex) {
     artifactIndexes: value.artifactIndexes.slice(),
     objectPlanIndex: value.objectPlanIndex ?? null,
     enemyPlanIndex: value.enemyPlanIndex ?? null,
-    silencePlanIndex,
     sirenIndex,
     addedGuards: addedGuards.slice(),
     guards: value.guards,
     cameras: value.cameras,
     artifactsTaken: value.artifactsTaken,
     breakerIndex,
+    breatherIndex,
     neutralized,
   };
 }
@@ -247,9 +253,8 @@ export function validateRun(value) {
   ) {
     return null;
   }
-  // V2 optional field: legacy saves without it load as no silence plan.
-  const silencePlan = value.inventory.silencePlan ?? false;
-  if (typeof silencePlan !== 'boolean') return null;
+  // Legacy saves may still carry inventory.silencePlan; it is ignored and
+  // never written back.
   if (!PHASES.has(value.phase)) return null;
   if (!LOSS_CAUSES.has(value.lossCause ?? null)) return null;
 
@@ -272,7 +277,6 @@ export function validateRun(value) {
       key: value.inventory.key,
       objectPlan: value.inventory.objectPlan,
       enemyPlan: value.inventory.enemyPlan,
-      silencePlan,
     },
     phase: value.phase,
     lossCause: value.lossCause ?? null,

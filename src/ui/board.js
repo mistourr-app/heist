@@ -23,6 +23,7 @@ const ICON_FOR_TYPE = {
   [CELL.SAFE]: 'safe',
   [CELL.BREAKER]: 'breaker',
   [CELL.SIREN]: 'siren',
+  [CELL.BREATHER]: 'breather',
 };
 
 const CORNER_NUMBER_TYPES = new Set([
@@ -33,6 +34,7 @@ const CORNER_NUMBER_TYPES = new Set([
   CELL.SAFE,
   CELL.PLAN,
   CELL.BREAKER,
+  CELL.BREATHER,
 ]);
 
 function showsCornerNumber(cell) {
@@ -47,7 +49,6 @@ function showsCornerNumber(cell) {
 function iconForCell(cell) {
   if (cell.type === CELL.PLAN) {
     if (cell.planType === PLAN_TYPE.GUARD) return 'enemyPlan';
-    if (cell.planType === PLAN_TYPE.SILENCE) return 'silencePlan';
     return 'objectPlan';
   }
   if (cell.type === CELL.SIREN) {
@@ -178,6 +179,9 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
       }
       if (cell.type === CELL.SIREN && cell.disabled) {
         button.classList.add('is-siren-off');
+      }
+      if (cell.type === CELL.BREATHER && cell.taken) {
+        button.classList.add('is-breather-taken');
       }
       if (cell.type === CELL.EMPTY) {
         setIcon(button, value, null);

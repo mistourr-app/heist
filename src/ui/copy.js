@@ -11,9 +11,26 @@ import {
   GUARD_ALARM,
   PLAN_TYPE,
 } from '../engine/constants.js';
-import { plural, t } from '../i18n/index.js';
+import { plural, t, tList } from '../i18n/index.js';
 
 export const VERSION = '0.1.0';
+
+const HOW_ENTITIES = Object.freeze([
+  'guard',
+  'camera',
+  'zone',
+  'siren',
+  'breaker',
+  'breather',
+  'entry',
+  'key',
+  'safe',
+  'artifact',
+  'exit',
+  'mark',
+  'objectPlan',
+  'enemyPlan',
+]);
 
 function threatWord(count) {
   return plural(
@@ -39,15 +56,12 @@ function threatsNearby(count) {
 export function planName(type) {
   return type === PLAN_TYPE.GUARD
     ? t('hud.enemyPlan').toLowerCase()
-    : type === PLAN_TYPE.SILENCE
-      ? t('hud.silencePlan').toLowerCase()
-      : t('hud.objectPlan').toLowerCase();
+    : t('hud.objectPlan').toLowerCase();
 }
 
 export function slotLabel(slot) {
   if (slot === 'key') return t('hud.key');
   if (slot === 'objectPlan') return t('hud.objectPlan');
-  if (slot === 'silencePlan') return t('hud.silencePlan');
   return t('hud.enemyPlan');
 }
 
@@ -110,7 +124,6 @@ export const COPY = Object.freeze({
       key: t('hud.key'),
       objectPlan: t('hud.objectPlan'),
       enemyPlan: t('hud.enemyPlan'),
-      silencePlan: t('hud.silencePlan'),
     };
   },
 
@@ -159,6 +172,13 @@ export const COPY = Object.freeze({
   guardZone: (alarm, max, delta) =>
     t('status.guardZone', { delta, alarm, max }),
   breaker: (alarm, max) => t('status.breaker', { alarm, max }),
+  breather: (drop, alarm, max) =>
+    t('status.breather', { delta: drop, alarm, max }),
+  breatherZero: (alarm, max) => t('status.breatherZero', { alarm, max }),
+  breatherZone: (drop, zoneDelta, alarm, max) =>
+    t('status.breatherZone', { delta: drop, zoneDelta, alarm, max }),
+  breatherZeroZone: (zoneDelta, alarm, max) =>
+    t('status.breatherZeroZone', { zoneDelta, alarm, max }),
   zoneSuffix: (alarm, max, delta) =>
     t('status.zoneSuffix', { delta, alarm, max }),
   lost: (max) => t('status.lost', { max }),
@@ -168,9 +188,7 @@ export const COPY = Object.freeze({
   planFound: (type) =>
     type === PLAN_TYPE.GUARD
       ? t('status.planEnemy')
-      : type === PLAN_TYPE.SILENCE
-        ? t('status.silenceFound')
-        : t('status.planObject'),
+      : t('status.planObject'),
   get safeLocked() {
     return t('status.safeLocked');
   },
@@ -198,17 +216,15 @@ export const COPY = Object.freeze({
     const parts = [t('status.floorAdvance', { floor, total })];
     const object = plans?.object;
     const enemy = plans?.enemy;
-    const silence = plans?.silence;
-    if (object && enemy && silence) {
+    const sirenDisabled = plans?.sirenDisabled === true;
+    if (object && enemy) {
       parts.push(t('status.plansApplied'));
-    } else if (object && enemy) {
-      parts.push(t('status.plansObjectEnemy'));
-    } else if (object) {
+    } else if (object && !sirenDisabled) {
       parts.push(t('status.plansObject'));
     } else if (enemy) {
       parts.push(t('status.plansEnemy'));
     }
-    if (silence) parts.push(t('status.silenceApplied'));
+    if (sirenDisabled) parts.push(t('status.objectPlanSiren'));
     return parts.join(' ');
   },
   get won() {
@@ -276,11 +292,6 @@ export const COPY = Object.freeze({
         ? t('descriptions.slot.objectFull')
         : t('descriptions.slot.objectEmpty');
     }
-    if (slot === 'silencePlan') {
-      return run.inventory.silencePlan
-        ? t('descriptions.slot.silenceFull')
-        : t('descriptions.slot.silenceEmpty');
-    }
     return run.inventory.enemyPlan
       ? t('descriptions.slot.enemyFull')
       : t('descriptions.slot.enemyEmpty');
@@ -311,10 +322,12 @@ export const COPY = Object.freeze({
     if (cell.type === CELL.BREAKER) {
       return t('descriptions.cell.breaker');
     }
+    if (cell.type === CELL.BREATHER) {
+      return cell.taken
+        ? t('descriptions.cell.breatherUsed')
+        : t('descriptions.cell.breather');
+    }
     if (cell.type === CELL.PLAN) {
-      if (cell.planType === PLAN_TYPE.SILENCE) {
-        return t('descriptions.cell.planSilence');
-      }
       return cell.planType === PLAN_TYPE.GUARD
         ? t('descriptions.cell.planEnemy')
         : t('descriptions.cell.planObject');
@@ -396,13 +409,17 @@ export const COPY = Object.freeze({
         cell.adjacent,
       )}`;
     }
+    if (cell.type === CELL.BREATHER) {
+      const state = cell.taken ? `, ${t('aria.breatherUsed')}` : '';
+      return `${base}, ${t('aria.breather')}${state}, ${threatsNearby(
+        cell.adjacent,
+      )}`;
+    }
     if (cell.type === CELL.PLAN) {
       const name =
         cell.planType === PLAN_TYPE.GUARD
           ? t('aria.planEnemy')
-          : cell.planType === PLAN_TYPE.SILENCE
-            ? t('aria.planSilence')
-            : t('aria.planObject');
+          : t('aria.planObject');
       return `${base}, ${name}, ${threatsNearby(cell.adjacent)}`;
     }
     if (cell.type === CELL.ARTIFACT) {
@@ -526,8 +543,41 @@ export const COPY = Object.freeze({
   get howToPlayTitle() {
     return t('how.title');
   },
-  get howToPlayBody() {
-    return t('how.body');
+  get howToPlayContent() {
+    const entities = {};
+    for (const key of HOW_ENTITIES) {
+      entities[key] = {
+        name: t(`how.entities.${key}.name`),
+        text: t(`how.entities.${key}.text`),
+      };
+    }
+    return {
+      title: t('how.title'),
+      goal: {
+        title: t('how.goal.title'),
+        text: t('how.goal.text'),
+      },
+      moves: {
+        title: t('how.moves.title'),
+        items: tList('how.moves.items'),
+      },
+      alarm: {
+        title: t('how.alarm.title'),
+        items: tList('how.alarm.items'),
+      },
+      icons: {
+        title: t('how.icons.title'),
+        groupThreats: t('how.icons.groupThreats'),
+        groupItems: t('how.icons.groupItems'),
+        groupPlans: t('how.icons.groupPlans'),
+        plansNote: t('how.icons.plansNote'),
+      },
+      entities,
+      saving: {
+        title: t('how.saving.title'),
+        text: t('how.saving.text'),
+      },
+    };
   },
   get confirmRestart() {
     return {

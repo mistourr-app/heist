@@ -12,10 +12,12 @@
 import {
   ARTIFACTS_PER_FLOOR,
   BREAKER_FLOORS,
+  BREATHER_FLOORS,
   CAMERA_ALARM,
   CELL,
   GUARD_ALARM,
   LOCKED_ARTIFACTS_PER_FLOOR,
+  OBJECT_PLAN_OUTCOMES,
   PLAN_TYPE,
   SIREN_FLOORS,
   THREAT_TYPES,
@@ -33,11 +35,12 @@ const NUMBERED_TYPES = new Set([
   CELL.SAFE,
   CELL.PLAN,
   CELL.BREAKER,
+  CELL.BREATHER,
 ]);
 
 /**
  * True when a cell renders a corner number: numbered item types, a threat
- * revealed by ENEMY PLAN, and a siren deactivated by SILENCE PLAN.
+ * revealed by the Security plan, and a siren disabled by an Object plan.
  */
 export function showsAdjacentNumber(cell) {
   if (NUMBERED_TYPES.has(cell.type)) return true;
@@ -52,6 +55,7 @@ export function showsAdjacentNumber(cell) {
  * @property {boolean} marked
  * @property {number} adjacent
  * @property {string|null} planType
+ * @property {'key'|'exit'|'siren'|null} planOutcome
  * @property {boolean} taken
  * @property {boolean} triggered
  * @property {boolean} revealedByPlan
@@ -65,6 +69,7 @@ export function makeCell(type = CELL.EMPTY) {
     marked: false,
     adjacent: 0,
     planType: null,
+    planOutcome: null,
     taken: false,
     triggered: false,
     revealedByPlan: false,
@@ -171,8 +176,21 @@ function choosePlan(rng, cols, rows, excluded) {
 }
 
 /**
- * Build one floor. F1/F2 carry both an object plan and an enemy plan; F3 has
- * neither. The same seed/floorIndex always produces the same floor.
+ * Outcome carried by the Object plan cell on a floor. Own RNG so the floor's
+ * items, plans and threats stay byte-identical regardless of this roll.
+ */
+export function objectPlanOutcomeFor({ cols, rows, seed, floorIndex }) {
+  const rng = mulberry32(
+    hashSeed(
+      `casing:object-plan:${cols}x${rows}:${seed >>> 0}:f${floorIndex}`,
+    ),
+  );
+  return OBJECT_PLAN_OUTCOMES[nextInt(rng, OBJECT_PLAN_OUTCOMES.length)];
+}
+
+/**
+ * Build one floor. F1/F2 carry an object plan and a Security (enemy) plan; F3
+ * has neither. The same seed/floorIndex always produces the same floor.
  */
 export function generateFloor({
   cols,
@@ -196,19 +214,11 @@ export function generateFloor({
 
   let objectPlanIndex = null;
   let enemyPlanIndex = null;
-  let silencePlanIndex = null;
   if (hasPlans) {
     objectPlanIndex = choosePlan(rng, cols, rows, excluded);
     if (objectPlanIndex !== null) excluded.add(objectPlanIndex);
     enemyPlanIndex = choosePlan(rng, cols, rows, excluded);
     if (enemyPlanIndex !== null) excluded.add(enemyPlanIndex);
-    // The silence plan cell uses its own RNG so the object/enemy plan, item
-    // and threat layouts stay byte-identical across versions.
-    const silenceRng = mulberry32(
-      hashSeed(`casing:silence-plan:${cols}x${rows}:${seed >>> 0}:f${floorIndex}`),
-    );
-    silencePlanIndex = choosePlan(silenceRng, cols, rows, excluded);
-    if (silencePlanIndex !== null) excluded.add(silencePlanIndex);
   }
 
   const artifactIndexes = [];
@@ -234,14 +244,16 @@ export function generateFloor({
   if (objectPlanIndex !== null) {
     cells[objectPlanIndex] = makeCell(CELL.PLAN);
     cells[objectPlanIndex].planType = PLAN_TYPE.FLOOR;
+    cells[objectPlanIndex].planOutcome = objectPlanOutcomeFor({
+      cols,
+      rows,
+      seed,
+      floorIndex,
+    });
   }
   if (enemyPlanIndex !== null) {
     cells[enemyPlanIndex] = makeCell(CELL.PLAN);
     cells[enemyPlanIndex].planType = PLAN_TYPE.GUARD;
-  }
-  if (silencePlanIndex !== null) {
-    cells[silencePlanIndex] = makeCell(CELL.PLAN);
-    cells[silencePlanIndex].planType = PLAN_TYPE.SILENCE;
   }
 
   const wanted = threatCountsFor(total, floorIndex);
@@ -308,8 +320,25 @@ export function generateFloor({
     }
   }
 
+  // Breather: one hidden pick-up on F2/F3, picked after the siren from the
+  // remaining EMPTY cells with its own RNG so every earlier position stays put.
+  let breatherIndex = null;
+  if (BREATHER_FLOORS.includes(floorIndex)) {
+    const emptyIndexes = allIndexes(cols, rows).filter(
+      (index) => cells[index].type === CELL.EMPTY,
+    );
+    const breatherRng = mulberry32(
+      hashSeed(`casing:breather:${cols}x${rows}:${seed >>> 0}:f${floorIndex}`),
+    );
+    breatherIndex = pick(breatherRng, emptyIndexes);
+    if (breatherIndex !== null) {
+      cells[breatherIndex] = makeCell(CELL.BREATHER);
+    }
+  }
+
   // Numbers are final after the siren lands: it counts as a threat. The siren
-  // cell itself keeps a number too (shown once SILENCE PLAN deactivates it).
+  // cell itself keeps a number too (shown once an Object plan disables it).
+  // The breather is numbered like any other item cell.
   for (let index = 0; index < total; index += 1) {
     const cell = cells[index];
     if (showsAdjacentNumber(cell) || cell.type === CELL.SIREN) {
@@ -330,7 +359,6 @@ export function generateFloor({
     artifactIndexes,
     objectPlanIndex,
     enemyPlanIndex,
-    silencePlanIndex,
     guards: guardCount,
     cameras: cameraCount,
     artifactsTaken: 0,
@@ -338,6 +366,7 @@ export function generateFloor({
     neutralized: false,
     sirenIndex,
     addedGuards: [],
+    breatherIndex,
   };
 }
 

@@ -1,8 +1,124 @@
 /*
- * HUD content hooks only. Appbar, stat group, pips, icon button, slot and
- * status typography all come from Quiet Grid; this file keeps the alarm pulse,
- * the slot-spent cue and the two-line notice reservation.
+ * HUD content hooks only. Appbar, stat group, icon button, slot and status
+ * primitives come from Quiet Grid; this file maps the game HUD replica layout
+ * onto DS tokens and keeps the alarm pulse, progress bar and slot-spent cue.
  */
+
+/* HUD: 366×48 with a 4 px alarm bar along the bottom edge. */
+#hud.hud-appbar {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 0 var(--ds-space-1);
+}
+
+.hud-stats.ds-appbar__stat-group {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.hud-stats .ds-appbar__stat {
+  align-items: baseline;
+  gap: var(--ds-space-1);
+}
+
+.hud-stats .ds-appbar__stat-label {
+  color: var(--ds-text-muted);
+  font-size: var(--ds-font-size-sm);
+  font-weight: var(--ds-font-weight-regular);
+}
+
+.hud-stats .ds-appbar__stat-value {
+  font-family: var(--ds-font-family-mono);
+  font-size: 18px;
+  font-weight: var(--ds-font-weight-medium);
+  line-height: var(--ds-font-line-heading);
+}
+
+.hud-stat--alarm .ds-appbar__stat-label,
+#alarm-value {
+  color: var(--ds-game-alert);
+}
+
+.hud-stat--artifacts {
+  align-items: center;
+}
+
+.hud-stat--artifacts .ds-appbar__stat-label {
+  color: var(--ds-game-artifact);
+}
+
+.hud-artifacts {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  color: var(--ds-game-artifact);
+}
+
+.hud-artifact {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.hud-artifact + .hud-artifact {
+  margin-left: -2px;
+}
+
+.hud-artifact .ds-icon {
+  --ds-icon-size: 24px;
+  width: 24px;
+  height: 24px;
+}
+
+#hud .hud-artifact__filled {
+  display: none;
+}
+
+#hud .hud-artifact__empty {
+  display: block;
+}
+
+#hud .hud-artifact.is-collected .hud-artifact__filled {
+  display: block;
+}
+
+#hud .hud-artifact.is-collected .hud-artifact__empty {
+  display: none;
+}
+
+.hud-alarm-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  overflow: hidden;
+  background: var(--ds-border-line);
+  pointer-events: none;
+}
+
+.hud-alarm-bar__fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--ds-game-alert);
+  transition: width var(--ds-motion-duration-base) var(--ds-motion-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-alarm-bar__fill {
+    transition: none;
+  }
+}
+
+[data-motion="reduced"] .hud-alarm-bar__fill {
+  transition: none;
+}
 
 #alarm-value {
   display: inline-block;
@@ -54,13 +170,79 @@
   box-shadow: inset 0 -2px 0 var(--ds-state-error);
 }
 
-/* V16: gold.300 on paper is 2.97:1 for the 8 px artifact pips. The accent pair
-   (gold.500 light / gold.300 dark) clears 3:1 without touching the board. */
-#artifact-stat .ds-pips--artifact {
-  color: var(--ds-accent-primary);
+/*
+ * Three-slot inventory row (390: 3 × 119×42, gap 4). Project-level hooks
+ * only; no DS vendor file is modified and no raw palette values are used.
+ */
+#slots.hud-slots {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-1);
 }
 
-.slot.is-spent {
+#slots.hud-slots .ds-slot {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 6px;
+  gap: var(--ds-space-1);
+  border-style: solid;
+  border-width: var(--ds-stroke-hair);
+  border-color: var(--ds-border-strong);
+  background: var(--ds-bg-canvas);
+  font-weight: var(--ds-font-weight-regular);
+  text-align: left;
+  transition:
+    color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
+    border-color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
+    background-color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
+    opacity var(--ds-motion-duration-base) var(--ds-motion-ease-out);
+}
+
+#slots.hud-slots .ds-slot__icon {
+  width: var(--ds-layout-icon);
+  height: var(--ds-layout-icon);
+  color: var(--ds-text-muted);
+  opacity: 1;
+  transition: color var(--ds-motion-duration-base) var(--ds-motion-ease-out);
+}
+
+#slots.hud-slots .ds-slot__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ds-text-muted);
+  font-family: var(--ds-font-family-ui);
+  font-size: var(--ds-font-size-sm);
+  font-weight: var(--ds-font-weight-regular);
+  line-height: var(--ds-font-line-heading);
+  overflow-wrap: normal;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--ds-motion-duration-base) var(--ds-motion-ease-out);
+}
+
+/* Filled: semantic fill, paper icon and label, active-cell focus ring. */
+#slots.hud-slots .ds-slot.is-filled {
+  border-color: var(--ds-cell-active-fg);
+  background: var(--ds-slot-tone, var(--ds-game-plan));
+  --ds-focus-ring: var(--ds-cell-active-fg);
+}
+
+#slots.hud-slots .ds-slot.is-filled .ds-slot__icon,
+#slots.hud-slots .ds-slot.is-filled .ds-slot__label {
+  color: var(--ds-cell-active-fg);
+}
+
+/* Pressed: sunken paper when empty; filled keeps its semantic fill. */
+#slots.hud-slots .ds-slot:active {
+  background: var(--ds-bg-sunken);
+}
+
+#slots.hud-slots .ds-slot.is-filled:active {
+  background: var(--ds-slot-tone, var(--ds-game-plan));
+}
+
+#slots.hud-slots .ds-slot.is-spent {
   animation: slot-spent var(--ds-motion-duration-fast) ease-out;
 }
 
@@ -74,172 +256,39 @@
   }
 }
 
-#notice {
-  /* Content hook only: reserve two lines (1.5 line-height) so notices do not
-     shift the board. ID specificity beats the DS `.ds-status` min-height
-     without touching the component. Typography comes from
-     `.ds-status--wrap`. Documented exception (3em). */
-  min-height: 3em;
-}
-
-/*
- * V2 four-slot inventory row (docs/02-design/hud-slots.md). Project-level
- * styles until the DS ships the stack variant; no DS files are modified and
- * no raw palette values are introduced.
- */
-
-/* 4th slot keeps the plan blue; the type is told by the icon and the label. */
-.ds-slot--silence {
-  --ds-slot-tone: var(--ds-game-plan);
-}
-
-#slots.ds-slots--4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--ds-space-1);
-}
-
-/* Vertical tab: icon on top, two-line label under it. 58 px fixed so taking
-   or spending an item never moves the field. */
-#slots.ds-slots--4 .ds-slot {
-  position: relative;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ds-slot-gap, 2px) 0;
-  height: var(--ds-layout-slot, 58px);
-  min-height: var(--ds-layout-slot, 58px);
-  padding: var(--ds-space-1);
-  border-style: dashed;
-  border-width: var(--ds-stroke-hair);
-  border-color: var(--ds-border-strong);
-  background: transparent;
-  font-weight: var(--ds-font-weight-regular);
-  text-align: center;
-  transition:
-    color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
-    border-color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
-    background-color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
-    opacity var(--ds-motion-duration-base) var(--ds-motion-ease-out);
-}
-
-#slots.ds-slots--4 .ds-slot__icon {
-  width: var(--ds-layout-icon);
-  height: var(--ds-layout-icon);
-  color: var(--ds-text-muted);
-  opacity: var(--ds-slot-icon-ghost, 0.32);
-  transition:
-    color var(--ds-motion-duration-base) var(--ds-motion-ease-out),
-    opacity var(--ds-motion-duration-base) var(--ds-motion-ease-out);
-}
-
-#slots.ds-slots--4 .ds-slot__label {
-  min-height: 2.2em;
-  max-inline-size: 4.5em;
-  color: var(--ds-text-muted);
-  font-weight: var(--ds-font-weight-regular);
-  text-align: center;
-  transition: color var(--ds-motion-duration-base) var(--ds-motion-ease-out);
-}
-
-/* Filled: stamped tab. Dashed -> 2px solid tone, tone tint fill. */
-#slots.ds-slots--4 .ds-slot.is-filled {
-  border-style: solid;
-  border-width: var(--ds-stroke-strong);
-  border-color: var(--ds-slot-tone, var(--ds-accent-primary));
-  background: color-mix(
-    in srgb,
-    var(--ds-slot-tone, var(--ds-accent-primary)) var(--ds-slot-fill-pct, 14%),
-    var(--ds-bg-canvas)
-  );
-}
-
-#slots.ds-slots--4 .ds-slot.is-filled .ds-slot__icon {
-  color: var(--ds-slot-tone, var(--ds-accent-primary));
-  opacity: 1;
-}
-
-#slots.ds-slots--4 .ds-slot.is-filled .ds-slot__label {
-  color: var(--ds-text-primary);
-  font-weight: var(--ds-font-weight-semibold);
-}
-
-/* Stamp marker: 6x6 tone square in the top-right corner, filled only. */
-#slots.ds-slots--4 .ds-slot.is-filled::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: var(--ds-slot-mark, 6px);
-  height: var(--ds-slot-mark, 6px);
-  background: var(--ds-slot-tone, var(--ds-accent-primary));
-  pointer-events: none;
-}
-
-/* Pressed: sunken paper (empty) / deeper tint (filled). No shift, no scale. */
-#slots.ds-slots--4 .ds-slot:active {
-  background: var(--ds-bg-sunken);
-}
-
-#slots.ds-slots--4 .ds-slot.is-filled:active {
-  background: color-mix(
-    in srgb,
-    var(--ds-slot-tone, var(--ds-accent-primary)) 24%,
-    var(--ds-bg-canvas)
-  );
-}
-
-/* Just-filled stamp pulse: tone 30% -> the static 14% fill. */
-#slots.ds-slots--4 .ds-slot.is-stamped {
-  animation: slot-stamp var(--ds-motion-duration-enter) ease-out;
-}
-
-@keyframes slot-stamp {
-  from {
-    background: color-mix(
-      in srgb,
-      var(--ds-slot-tone, var(--ds-accent-primary)) 30%,
-      var(--ds-bg-canvas)
-    );
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  #slots.ds-slots--4 .ds-slot.is-stamped {
+  #slots.hud-slots .ds-slot.is-spent {
     animation: none;
   }
 }
 
-[data-motion="reduced"] #slots.ds-slots--4 .ds-slot.is-stamped {
+[data-motion="reduced"] #slots.hud-slots .ds-slot.is-spent {
   animation: none;
 }
 
-/* 200% zoom (viewport <= 300px): 2x2 grid, no full-width last slot, icons stay. */
-@media (max-width: 300px) {
-  #slots.ds-slots--4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  #slots.ds-slots--4 .ds-slot:last-child {
-    grid-column: auto;
-  }
-
-  #slots.ds-slots--4 .ds-slot__icon {
-    display: grid;
-  }
+#notice {
+  /* Content hook only: fixed 58 px (two 16/24 lines plus air) so notices never
+     shift the board below. ID specificity beats .ds-status--wrap without
+     touching the component. */
+  height: 58px;
+  min-height: 58px;
+  max-height: 58px;
+  overflow: hidden;
+  color: var(--ds-text-muted);
+  font-family: var(--ds-font-family-ui);
+  font-size: var(--ds-font-size-lg);
+  font-weight: var(--ds-font-weight-regular);
+  line-height: var(--ds-font-line-text);
 }
 
-/* 200% reflow: one stats row keeps values and pips, labels are in aria. */
+/* 200% reflow: one stats row keeps values and artifact marks, labels are in aria. */
 @media (max-width: 300px) {
   #hud {
     gap: 0;
   }
 
-  .ds-appbar__stat-group {
-    gap: 0;
-  }
-
-  .ds-appbar__stat + .ds-appbar__stat {
-    margin-left: var(--ds-space-2);
+  .hud-stats.ds-appbar__stat-group {
+    gap: var(--ds-space-2);
   }
 
   .ds-appbar__stat-label {
