@@ -13,10 +13,6 @@ import {
   BREATHER_ALARM,
   CAMERA_ALARM,
   CELL,
-  COLUMNS_MAX,
-  COLUMNS_MIN,
-  DEFAULT_COLUMNS,
-  DEFAULT_ROWS,
   EVENT,
   FIXED_FLOOR_DIMENSIONS,
   FLOOR_COUNT,
@@ -24,8 +20,6 @@ import {
   PHASE,
   PLAN_SLOT,
   PLAN_TYPE,
-  ROWS_MAX,
-  ROWS_MIN,
   SIREN_ADDED_GUARDS,
   THREAT_TYPES,
 } from './constants.js';
@@ -62,12 +56,6 @@ import { inCameraZone } from './selectors.js';
  * @property {'playing'|'won'|'lost'} phase
  * @property {'guard'|'camera'|null} lossCause
  */
-
-function assertInteger(value, name, min, max) {
-  if (!Number.isInteger(value) || value < min || value > max) {
-    throw new RangeError(`${name} must be an integer from ${min} to ${max}.`);
-  }
-}
 
 function floorOf(run) {
   return run.floors[run.floorIndex];
@@ -479,26 +467,20 @@ function applyPlansToFloor(floor, inventory, seed, sourceFloor) {
   };
 }
 
-/** Build a new three-floor run. */
-export function createRun({
-  cols = DEFAULT_COLUMNS,
-  rows = DEFAULT_ROWS,
-  seed = 1,
-} = {}) {
-  assertInteger(cols, 'cols', COLUMNS_MIN, COLUMNS_MAX);
-  assertInteger(rows, 'rows', ROWS_MIN, ROWS_MAX);
+/**
+ * Build a new three-floor run. Every floor has a fixed dimension
+ * (FIXED_FLOOR_DIMENSIONS: 6x6, 8x12, 10x14); extra options such as cols or
+ * rows are ignored so F3 is always 140 cells on every device.
+ */
+export function createRun({ seed = 1 } = {}) {
   if (!Number.isFinite(seed) || !Number.isInteger(seed)) {
     throw new TypeError('seed must be an integer.');
   }
 
-  const dimensions = [
-    ...FIXED_FLOOR_DIMENSIONS,
-    { cols, rows },
-  ];
   const floors = Array.from({ length: FLOOR_COUNT }, (_, floorIndex) =>
     generateFloor({
-      cols: dimensions[floorIndex].cols,
-      rows: dimensions[floorIndex].rows,
+      cols: FIXED_FLOOR_DIMENSIONS[floorIndex].cols,
+      rows: FIXED_FLOOR_DIMENSIONS[floorIndex].rows,
       seed,
       floorIndex,
     }),

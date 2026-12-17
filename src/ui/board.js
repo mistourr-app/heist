@@ -107,7 +107,7 @@ export function threatStateFor(cell, floor) {
  * DOM board. Renders action state (passive paper / active ochre) and type as a
  * Phosphor fill icon. Numbers stay numbers; no type letters on cells.
  */
-export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
+export function createBoardView({ mount, boardLabel, onTap, onClear }) {
   let run = null;
   let buttons = [];
   let suppressClick = false;
@@ -294,17 +294,11 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     const cellHeight =
       (height - GRID_BORDER * 2 - (floor.rows - 1) * GRID_GAP) / floor.rows;
     const cell = Math.max(0, Math.min(cellWidth, cellHeight));
-    if (floor.index === 2) {
-      mount.dataset.layout = 'fill';
-      mount.style.width = '';
-      mount.style.height = '';
-      // The fill grid has no fixed width/height, but cell glyph sizing still
-      // needs the cell edge (min of the measured column and row pitch).
-      mount.style.setProperty('--ds-cell-size', `${cell}px`);
-      return;
-    }
 
+    // Every floor (F1/F2/F3) is a square-cell boxed grid centered in .field,
+    // not stretched to the field height.
     mount.dataset.layout = 'boxed';
+    mount.dataset.dsFit = 'boxed';
     mount.style.width = `${
       GRID_BORDER * 2 + floor.cols * cell + (floor.cols - 1) * GRID_GAP
     }px`;
@@ -448,56 +442,6 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     onTap(index);
   }
 
-  function onKeyDown(event) {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (!run) return;
-    const index = indexFromEvent(event);
-    if (index < 0) return;
-
-    const floor = currentFloor(run);
-    const row = Math.floor(index / floor.cols);
-    const col = index % floor.cols;
-    let target = null;
-
-    switch (event.key) {
-      case 'ArrowLeft':
-        if (col > 0) target = index - 1;
-        break;
-      case 'ArrowRight':
-        if (col < floor.cols - 1) target = index + 1;
-        break;
-      case 'ArrowUp':
-        if (row > 0) target = index - floor.cols;
-        break;
-      case 'ArrowDown':
-        if (row < floor.rows - 1) target = index + floor.cols;
-        break;
-      case 'Home':
-        target = row * floor.cols;
-        break;
-      case 'End':
-        target = row * floor.cols + floor.cols - 1;
-        break;
-      case 'm':
-      case 'M':
-        event.preventDefault();
-        onMark(index);
-        return;
-      case 'Backspace':
-      case 'Delete':
-        event.preventDefault();
-        onClear(index);
-        return;
-      default:
-        return;
-    }
-
-    if (target !== null) {
-      event.preventDefault();
-      focusAt(target);
-    }
-  }
-
   function onWindowBlur() {
     cancelPress();
   }
@@ -505,7 +449,6 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
   mount.addEventListener('pointerdown', onPointerDown);
   mount.addEventListener('click', onClick);
   mount.addEventListener('contextmenu', onContextMenu);
-  mount.addEventListener('keydown', onKeyDown);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerup', onPointerEnd);
   window.addEventListener('pointercancel', onPointerEnd);
@@ -539,7 +482,6 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
       mount.removeEventListener('pointerdown', onPointerDown);
       mount.removeEventListener('click', onClick);
       mount.removeEventListener('contextmenu', onContextMenu);
-      mount.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerEnd);
       window.removeEventListener('pointercancel', onPointerEnd);

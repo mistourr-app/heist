@@ -28,14 +28,16 @@ export const GUARD_ALARM = 30;
 export const CAMERA_ALARM = 10;
 
 /**
- * F1/F2 are fixed set-pieces. F3 uses the measured height and the configured
- * width (10 in the app).
+ * All three floors are fixed set-pieces, identical on every device. F3 is
+ * always 10x14 (140 cells) so 390 and 360 phones get the same floor area.
  */
 export const FIXED_FLOOR_DIMENSIONS = Object.freeze([
   Object.freeze({ cols: 6, rows: 6 }),
   Object.freeze({ cols: 8, rows: 12 }),
+  Object.freeze({ cols: 10, rows: 14 }),
 ]);
 
+/** Fixed threat counts for F1/F2. F3 derives its counts from its area. */
 export const FLOOR_THREATS = Object.freeze([
   Object.freeze({ guards: 2, cameras: 2 }),
   Object.freeze({ guards: 5, cameras: 5 }),
@@ -122,7 +124,7 @@ export const EVENT = Object.freeze({
 
 export function threatCountsFor(total, floorIndex) {
   if (floorIndex < FLOOR_THREATS.length) return { ...FLOOR_THREATS[floorIndex] };
-  // F3: guards ~20% of cells, cameras ~5%.
+  // F3: guards ~20% of cells, cameras ~5% (10x14 = 140 -> 28 + 7).
   return {
     guards: Math.round(total * 0.2),
     cameras: Math.round(total * 0.05),

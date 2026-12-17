@@ -4,7 +4,6 @@ import {
 } from '../engine/brand.js';
 import {
   CELL,
-  DEFAULT_COLUMNS,
   EVENT,
   PHASE,
   PLAN_SLOT,
@@ -14,11 +13,9 @@ import {
   chordCell,
   clearMark,
   createRun,
-  markCell,
   openCell,
   tapCell,
 } from '../engine/game.js';
-import { rowsForBox } from '../engine/geometry.js';
 import {
   actionableFor,
   currentFloor,
@@ -184,6 +181,7 @@ export function createApp(root) {
   hapticsSupport = feedback.getState().haptics;
 
   root.addEventListener('pointerdown', () => feedback.unlock(), { passive: true });
+  // Audio unlock on any key, not a game control: cells have no custom keys.
   root.addEventListener('keydown', () => feedback.unlock());
 
   const resultView = createResultView(root, {
@@ -219,7 +217,6 @@ export function createApp(root) {
     mount: gridMount,
     boardLabel: COPY.boardLabel,
     onTap: handleTap,
-    onMark: handleMark,
     onClear: handleClear,
   });
 
@@ -658,15 +655,6 @@ export function createApp(root) {
     newRun({ focusBoard: true });
   }
 
-  function measureRows() {
-    const field = gridMount.parentElement ?? gridMount;
-    const rect = field.getBoundingClientRect();
-    const width = rect.width > 0 ? rect.width : Math.min(430, window.innerWidth) - 20;
-    const height =
-      rect.height > 0 ? rect.height : Math.max(320, window.innerHeight - 160);
-    return rowsForBox({ cols: DEFAULT_COLUMNS, width, height });
-  }
-
   function newRun({ focusBoard = false } = {}) {
     resultView.close();
     paused = false;
@@ -677,11 +665,7 @@ export function createApp(root) {
     cancelFlights();
     animating = false;
     pendingAutoUnlock = false;
-    run = createRun({
-      cols: DEFAULT_COLUMNS,
-      rows: measureRows(),
-      seed: randomSeed(),
-    });
+    run = createRun({ seed: randomSeed() });
     persistRun();
 
     alarmTicks.clear();
@@ -1633,12 +1617,6 @@ export function createApp(root) {
     }
 
     hud.say(COPY.cellDescription(cell, run));
-  }
-
-  function handleMark(index) {
-    if (!run || animating || paused) return;
-    feedback.unlock();
-    apply(markCell(run, index));
   }
 
   function handleClear(index) {
