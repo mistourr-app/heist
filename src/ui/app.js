@@ -1135,16 +1135,13 @@ export function createApp(root) {
   }
 
   /**
-   * A found plan icon flies from its cell to the matching inventory slot while
-   * the state applies immediately. Arrival plays the normal found cue/vibration;
-   * epoch cancellation drops the flight on restart/floor change.
+   * A found plan/key icon flies from its cell to the matching inventory slot
+   * while the state applies immediately. Arrival plays the normal found
+   * cue/vibration and releases any queued safe auto-unlock; epoch cancellation
+   * drops the flight on restart/floor change.
    */
-  function startPlanFoundFlight(event) {
+  function startSlotFlight(event, { slotSelector, slotKey, iconName, flightCue }) {
     if (prefersReducedMotion() || gameScreen.hidden) return false;
-    const isEnemy =
-      event.planType === PLAN_TYPE.GUARD || event.slot === PLAN_SLOT.ENEMY;
-    const slotSelector = isEnemy ? '#slot-enemy' : '#slot-object';
-    const iconName = isEnemy ? 'enemyPlan' : 'objectPlan';
     const slot = root.querySelector(slotSelector);
     const cell = gridMount.querySelector(`.ds-cell[data-index="${event.index}"]`);
     const from = cell?.getBoundingClientRect();
@@ -1153,8 +1150,9 @@ export function createApp(root) {
 
     const epoch = runEpoch;
     animating = true;
+    hud.holdSlot(slotKey, true);
     const layer = createTrackedFlightLayer();
-    playCue(CUE.planFlight);
+    if (flightCue) playCue(flightCue);
     flyIcon(layer, iconName, from, to).then(() => {
       discardFlightLayer(layer);
       if (epoch !== runEpoch) return;
@@ -1163,6 +1161,26 @@ export function createApp(root) {
       if (pendingAutoUnlock) autoUnlockIfNeeded();
     });
     return true;
+  }
+
+  function startPlanFoundFlight(event) {
+    const isEnemy =
+      event.planType === PLAN_TYPE.GUARD || event.slot === PLAN_SLOT.ENEMY;
+    return startSlotFlight(event, {
+      slotSelector: isEnemy ? '#slot-enemy' : '#slot-object',
+      slotKey: isEnemy ? 'enemyPlan' : 'objectPlan',
+      iconName: isEnemy ? 'enemyPlan' : 'objectPlan',
+      flightCue: CUE.planFlight,
+    });
+  }
+
+  function startKeyFoundFlight(event) {
+    return startSlotFlight(event, {
+      slotSelector: '#slot-key',
+      slotKey: 'key',
+      iconName: 'key',
+      flightCue: CUE.keyFlight,
+    });
   }
 
   function apply(outcome) {
@@ -1180,8 +1198,12 @@ export function createApp(root) {
     });
     feedback.setAlarm(run.alarm);
 
-    const planFlight =
-      event?.type === EVENT.PLAN_FOUND ? startPlanFoundFlight(event) : false;
+    const foundFlight =
+      event?.type === EVENT.PLAN_FOUND
+        ? startPlanFoundFlight(event)
+        : event?.type === EVENT.KEY_FOUND
+          ? startKeyFoundFlight(event)
+          : false;
 
     if (event?.type === EVENT.SIREN && event.changedNumbers?.length) {
       // Siren v2: recalculated numbers flash once so the change is visible.
@@ -1195,16 +1217,8 @@ export function createApp(root) {
         380,
       );
     }
-    if (event?.type === EVENT.ARTIFACT) {
-      if (event.keyUsed) {
-        board.pulseCells([event.index], 'is-safe-flash', 400);
-      }
-      if (event.floorComplete) {
-        const floor = currentFloor(run);
-        if (floor.cells[floor.exitIndex]?.revealed) {
-          board.pulseCells([floor.exitIndex], 'is-exit-ready', 1320);
-        }
-      }
+    if (event?.type === EVENT.ARTIFACT && event.keyUsed) {
+      board.pulseCells([event.index], 'is-safe-flash', 400);
     }
 
     if (outcome.event) {
@@ -1220,7 +1234,7 @@ export function createApp(root) {
       } else if (outcome.event.zoneDelta > 0) {
         alarmFeedback('camera');
       }
-      if (!planFlight) eventFeedback(outcome.event);
+      if (!foundFlight) eventFeedback(outcome.event);
       checkAlarmThresholds(outcome.event);
     }
 

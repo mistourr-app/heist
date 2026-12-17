@@ -115,23 +115,23 @@
 }
 
 /* Threat badge: a boxed corner number, not a bare annotation. Its box, type
-   and inset scale from the measured cell edge: at 60 px it is 15 x 14 with
-   10 px type and a 2 px inset; F2 (44.6) and F3 (35.5) shrink proportionally,
-   with an 8 px floor so the digit stays legible. */
+   and inset scale from the measured cell edge: at 60 px it is ~18.6 x 18 with
+   12 px type and a 1.8 px inset; F2 (~45) gives 10 px type, F3 (~35.5) stays
+   at the 10 px legibility floor. */
 #grid .cell-badge {
   display: grid;
   place-items: center;
-  width: calc(var(--ds-cell-size, 60px) * 0.25);
-  height: calc(var(--ds-cell-size, 60px) * 0.2334);
+  width: calc(var(--ds-cell-size, 60px) * 0.31);
+  height: calc(var(--ds-cell-size, 60px) * 0.3);
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--cell-ink);
   background: var(--cell-paper);
   color: var(--cell-ink);
-  font-size: max(8px, calc(var(--ds-cell-size, 60px) * 0.1667));
+  font-size: max(10px, calc(var(--ds-cell-size, 60px) * 0.2));
   line-height: 1;
-  top: calc(var(--ds-cell-size, 60px) * 0.0333);
-  left: calc(var(--ds-cell-size, 60px) * 0.0333);
+  top: calc(var(--ds-cell-size, 60px) * 0.03);
+  left: calc(var(--ds-cell-size, 60px) * 0.03);
   pointer-events: none;
 }
 
@@ -238,10 +238,11 @@
   }
 }
 
-/* Third artifact collected and the exit is already open: draw the eye to the
-   exit twice, then return to the normal active state. */
+/* Third artifact collected and the exit is already open: keep a steady pulse
+   while the exit stays ready; the class is removed by state changes (floor
+   change, restart, loss). */
 #grid .ds-cell.is-exit-ready {
-  animation: exit-ready-pulse 650ms ease-out 2;
+  animation: exit-ready-pulse 1.4s ease-in-out infinite;
 }
 
 @keyframes exit-ready-pulse {
@@ -250,7 +251,7 @@
     box-shadow: inset 0 0 0 0 transparent;
   }
 
-  45% {
+  50% {
     box-shadow: inset 0 0 0 3px var(--ds-cell-active-fg);
   }
 }

@@ -1,9 +1,10 @@
 /**
  * Pure alarm-counter tween helper for the Breather rollback. The HUD drives it
- * with requestAnimationFrame; the bar uses the matching 300ms CSS transition.
+ * with requestAnimationFrame; the bar transition reads the same duration via
+ * the --alarm-tween-ms custom property.
  */
 
-export const ALARM_TWEEN_MS = 300;
+export const ALARM_TWEEN_MS = 900;
 
 /** Ease-out cubic interpolation, rounded to the integer alarm value. */
 export function alarmTweenAt(from, to, progress) {

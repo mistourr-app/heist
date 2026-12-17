@@ -42,6 +42,9 @@ export function createHud(root, { onPause, onSlot } = {}) {
     },
   };
 
+  // One duration for the counter tween and the alarm bar CSS transition.
+  refs.hud.style.setProperty('--alarm-tween-ms', `${ALARM_TWEEN_MS}ms`);
+
   const slots = ['key', 'objectPlan', 'enemyPlan'];
   for (const slot of slots) {
     const icon = createIcon(slot, 'ds-icon');

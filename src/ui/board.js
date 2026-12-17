@@ -1,4 +1,9 @@
-import { CELL, PHASE, PLAN_TYPE } from '../engine/constants.js';
+import {
+  ARTIFACTS_PER_FLOOR,
+  CELL,
+  PHASE,
+  PLAN_TYPE,
+} from '../engine/constants.js';
 import {
   actionableFor,
   currentFloor,
@@ -213,6 +218,13 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
       button.classList.add(`is-${cell.type}`);
       if (cell.type === CELL.SAFE && cell.taken) {
         button.classList.add('is-artifact');
+      }
+      if (
+        cell.type === CELL.EXIT &&
+        floor.artifactsTaken >= ARTIFACTS_PER_FLOOR &&
+        run.phase === PHASE.PLAYING
+      ) {
+        button.classList.add('is-exit-ready');
       }
       if (cell.type === CELL.CAMERA && cell.zone) {
         button.classList.add(`is-zone-${cell.zone}`);
