@@ -6,7 +6,9 @@ import {
 } from '../engine/constants.js';
 import {
   actionableFor,
+  chordReady,
   currentFloor,
+  dangerousStep,
   inCameraZone,
 } from '../engine/selectors.js';
 import { COPY } from './copy.js';
@@ -261,6 +263,8 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
       value.hidden = true;
     }
 
+    const risky = !open && cell.marked && dangerousStep(run, index);
+    const canChord = open && cell.type === CELL.EMPTY && chordReady(run, index);
     button.setAttribute(
       'aria-label',
       COPY.cellLabel({
@@ -270,6 +274,8 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
         run,
         actionable,
         inCameraZone: zoneMarked,
+        risky,
+        chordReady: canChord,
       }),
     );
   }
@@ -357,6 +363,11 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
    */
   function pulseNumbers(indexes) {
     pulseCells(indexes, 'is-number-pulse', 240);
+  }
+
+  /** One-wave pulse over every cell opened by a cascade or chord. */
+  function pulseCascade(indexes) {
+    pulseCells(indexes, 'is-cascade-pulse', 360);
   }
 
   function onPointerDown(event) {
@@ -514,6 +525,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
     update,
     pulseCells,
     pulseNumbers,
+    pulseCascade,
     refreshLabel,
     focusIndex(index) {
       focusAt(index);

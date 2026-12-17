@@ -148,20 +148,17 @@
   height: calc(var(--ds-cell-size, 40px) * 0.75);
 }
 
-/* Experimental V1 camera zone. The markers are shapes (diamond, ring, dot,
-   slash), never colour alone, and sit in pseudo-elements so grid geometry is
-   unchanged. */
-#grid .ds-cell.is-camera-zone::before {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 6px;
-  height: 6px;
-  box-sizing: border-box;
-  border: 1px solid var(--enemy-red);
-  transform: rotate(45deg);
-  pointer-events: none;
+/* V1 camera zone: hidden cells in a live zone get a soft red tint plus a
+   red-tinted hatch, the same formula in both themes (no extra tokens). The
+   ring + dot camera marker (is-zone-live) and aria keep a non-colour cue. */
+#grid .ds-cell.is-hidden.is-camera-zone {
+  background:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0 5px,
+      color-mix(in srgb, var(--enemy-red) 10%, transparent) 5px 6px
+    ),
+    color-mix(in srgb, var(--enemy-red) 14%, var(--ds-cell-bg));
 }
 
 #grid .ds-cell.is-zone-live {
@@ -190,6 +187,21 @@
 }
 
 @keyframes number-cell-pulse {
+  0% {
+    box-shadow: inset 0 0 0 2px var(--ds-accent-primary);
+  }
+
+  100% {
+    box-shadow: inset 0 0 0 0 transparent;
+  }
+}
+
+/* Cascade/chord: one wave over every newly opened cell (360 ms, no stagger). */
+#grid .ds-cell.is-cascade-pulse {
+  animation: cascade-cell-pulse 360ms ease-out;
+}
+
+@keyframes cascade-cell-pulse {
   0% {
     box-shadow: inset 0 0 0 2px var(--ds-accent-primary);
   }
@@ -258,6 +270,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   #grid .ds-cell.is-number-pulse,
+  #grid .ds-cell.is-cascade-pulse,
   #grid .ds-cell.is-safe-flash,
   #grid .ds-cell.is-breaker-pulse {
     animation: none;
@@ -270,6 +283,7 @@
 }
 
 [data-motion="reduced"] #grid .ds-cell.is-number-pulse,
+[data-motion="reduced"] #grid .ds-cell.is-cascade-pulse,
 [data-motion="reduced"] #grid .ds-cell.is-safe-flash,
 [data-motion="reduced"] #grid .ds-cell.is-breaker-pulse {
   animation: none;

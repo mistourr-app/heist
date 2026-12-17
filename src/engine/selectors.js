@@ -2,7 +2,7 @@
  * Read-only selectors for the UI and tests. No mutations, no DOM.
  */
 
-import { ARTIFACTS_PER_FLOOR, CELL, PHASE } from './constants.js';
+import { ARTIFACTS_PER_FLOOR, CAMERA_ALARM, CELL, GUARD_ALARM, PHASE } from './constants.js';
 import { colOf, neighbors, rowOf } from './geometry.js';
 
 export function currentFloor(run) {
@@ -43,6 +43,31 @@ export function status(run) {
 }
 
 /**
+ * Number of live camera zones around a cell (0, 1, 2, ...). Spent zones and a
+ * neutralized floor count as 0, matching `inCameraZone`.
+ */
+export function liveZoneCount(run, index) {
+  if (!run) return 0;
+  if (!Number.isInteger(index) || index < 0) return 0;
+  const floor = currentFloor(run);
+  if (floor.neutralized === true) return 0;
+  const cell = floor.cells[index];
+  if (!cell) return 0;
+  let count = 0;
+  for (const neighbour of neighbors(index, floor.cols, floor.rows)) {
+    const around = floor.cells[neighbour];
+    if (
+      around.type === CELL.CAMERA &&
+      around.revealed &&
+      around.zone === 'live'
+    ) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
  * True when a hidden cell sits in the live 8-neighbour zone of a revealed
  * camera.
  */
@@ -50,17 +75,75 @@ export function inCameraZone(run, index) {
   if (!run) return false;
   if (!Number.isInteger(index) || index < 0) return false;
   const floor = currentFloor(run);
-  if (floor.neutralized === true) return false;
   const cell = floor.cells[index];
   if (!cell || cell.revealed) return false;
-  return neighbors(index, floor.cols, floor.rows).some((neighbour) => {
-    const around = floor.cells[neighbour];
-    return (
-      around.type === CELL.CAMERA &&
-      around.revealed &&
-      around.zone === 'live'
-    );
-  });
+  return liveZoneCount(run, index) > 0;
+}
+
+/**
+ * Worst-case immediate alarm rise of opening a hidden cell: a hidden guard
+ * (+30) plus every live zone it stands in (+10 each). The step is dangerous
+ * when that worst case reaches the alarm maximum.
+ */
+export function dangerousStep(run, index) {
+  if (!run || run.phase !== PHASE.PLAYING) return false;
+  const floor = currentFloor(run);
+  if (!Number.isInteger(index) || index < 0) return false;
+  const cell = floor.cells[index];
+  if (!cell || cell.revealed) return false;
+  const zones = liveZoneCount(run, index);
+  const worstDelta = GUARD_ALARM + CAMERA_ALARM * zones;
+  return run.alarm + worstDelta >= run.alarmMax;
+}
+
+/** True when at least one marked hidden cell is a dangerous step. */
+export function anyDangerousMark(run) {
+  if (!run || run.phase !== PHASE.PLAYING) return false;
+  const floor = currentFloor(run);
+  for (let index = 0; index < floor.cells.length; index += 1) {
+    const cell = floor.cells[index];
+    if (!cell.marked || cell.revealed) continue;
+    if (dangerousStep(run, index)) return true;
+  }
+  return false;
+}
+
+/**
+ * Chording facts for an open EMPTY cell with adjacent > 0. `ready` means a
+ * tap opens the hidden unmarked neighbours (exactly `adjacent` hidden
+ * neighbours are marked and at least one unmarked remains).
+ */
+export function chordInfo(run, index) {
+  if (!run || run.phase !== PHASE.PLAYING) return null;
+  if (!Number.isInteger(index) || index < 0) return null;
+  const floor = currentFloor(run);
+  const cell = floor.cells[index];
+  if (!cell || !cell.revealed || cell.type !== CELL.EMPTY) return null;
+  if (cell.adjacent <= 0) return null;
+  const hidden = neighbors(index, floor.cols, floor.rows).filter(
+    (neighbour) => !floor.cells[neighbour].revealed,
+  );
+  const marked = hidden.filter((neighbour) => floor.cells[neighbour].marked);
+  const unmarked = hidden.filter((neighbour) => !floor.cells[neighbour].marked);
+  return {
+    adjacent: cell.adjacent,
+    hidden: hidden.length,
+    marked: marked.length,
+    unmarked: unmarked.length,
+    need: marked.length !== cell.adjacent,
+    nothing:
+      hidden.length > 0 &&
+      marked.length === cell.adjacent &&
+      unmarked.length === 0,
+    ready:
+      hidden.length > 0 &&
+      marked.length === cell.adjacent &&
+      unmarked.length > 0,
+  };
+}
+
+export function chordReady(run, index) {
+  return chordInfo(run, index)?.ready === true;
 }
 
 /**
@@ -115,6 +198,8 @@ export function cellView(run, index) {
     inCameraZone: inCameraZone(run, index),
     adjacent: cell.adjacent,
     actionable: actionableFor(run, index),
+    risky: cell.marked && dangerousStep(run, index),
+    chordReady: chordReady(run, index),
     number:
       cell.revealed &&
       (cell.type === CELL.EMPTY ||

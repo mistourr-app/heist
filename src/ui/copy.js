@@ -143,6 +143,13 @@ export const COPY = Object.freeze({
     return t('status.alreadyOpen');
   },
   empty: (count) => nearby(count),
+  openedCount: (count) => t('status.openedCount', { count }),
+  cascadeEmpty: (count) => t('status.cascadeEmpty', { count }),
+  chordNeed: (count, marked) => t('status.chordNeed', { count, marked }),
+  get chordNothing() {
+    return t('status.chordNothing');
+  },
+  markRisk: (max) => t('status.markRisk', { max }),
 
   guard: (alarm, max) =>
     t('status.guard', { delta: GUARD_ALARM, alarm, max }),
@@ -356,15 +363,27 @@ export const COPY = Object.freeze({
     return '';
   },
 
-  cellLabel: ({ row, col, cell, actionable, inCameraZone = false }) => {
+  cellLabel: ({
+    row,
+    col,
+    cell,
+    actionable,
+    inCameraZone = false,
+    risky = false,
+    chordReady = false,
+  }) => {
     const base = t('aria.row', { row: row + 1, col: col + 1 });
     if (!cell.revealed) {
       return `${base}, ${t('aria.hidden')}${
         cell.marked ? `, ${t('aria.marked')}` : ''
-      }${inCameraZone ? `, ${t('aria.inCameraZone')}` : ''}`;
+      }${inCameraZone ? `, ${t('aria.inCameraZone')}` : ''}${
+        risky ? `, ${t('aria.riskyStep')}` : ''
+      }`;
     }
     if (cell.type === CELL.EMPTY) {
-      return `${base}, ${t('aria.open')}, ${threatsNearby(cell.adjacent)}`;
+      return `${base}, ${t('aria.open')}, ${threatsNearby(cell.adjacent)}${
+        chordReady ? `, ${t('aria.chordReady')}` : ''
+      }`;
     }
     if (cell.type === CELL.GUARD) {
       const planned = cell.revealedByPlan

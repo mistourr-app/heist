@@ -179,6 +179,39 @@
   }
 }
 
+/* Dangerous marked step: the alarm value and bar pulse until the second tap. */
+#alarm-value.is-risk {
+  animation: alarm-risk-pulse 1.3s ease-in-out infinite;
+}
+
+#alarm-bar-fill.is-risk {
+  animation: alarm-bar-risk-pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes alarm-risk-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: inset 0 -2px 0 transparent;
+  }
+
+  50% {
+    transform: scale(1.06);
+    box-shadow: inset 0 -2px 0 var(--ds-state-error);
+  }
+}
+
+@keyframes alarm-bar-risk-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
 /* Alarm keeps a static underline when motion is off, instead of the scale. */
 @media (prefers-reduced-motion: reduce) {
   #alarm-value.is-alarm-strong,
@@ -186,12 +219,30 @@
     animation: none;
     box-shadow: inset 0 -2px 0 var(--ds-state-error);
   }
+
+  #alarm-value.is-risk {
+    animation: none;
+    box-shadow: inset 0 -2px 0 var(--ds-state-error);
+  }
+
+  #alarm-bar-fill.is-risk {
+    animation: none;
+  }
 }
 
 [data-motion="reduced"] #alarm-value.is-alarm-strong,
 [data-motion="reduced"] #alarm-value.is-alarm-soft {
   animation: none;
   box-shadow: inset 0 -2px 0 var(--ds-state-error);
+}
+
+[data-motion="reduced"] #alarm-value.is-risk {
+  animation: none;
+  box-shadow: inset 0 -2px 0 var(--ds-state-error);
+}
+
+[data-motion="reduced"] #alarm-bar-fill.is-risk {
+  animation: none;
 }
 
 /*

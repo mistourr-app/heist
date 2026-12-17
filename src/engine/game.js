@@ -38,6 +38,7 @@ import {
 } from './floor.js';
 import { neighbors } from './geometry.js';
 import { hashSeed, mulberry32, nextInt, shuffle } from './rng.js';
+import { inCameraZone } from './selectors.js';
 
 /**
  * @typedef {Object} Inventory
@@ -95,6 +96,32 @@ function updateCell(run, index, patch) {
 
 function revealedPatch() {
   return { revealed: true, marked: false };
+}
+
+/**
+ * Cascade and chording rules (P0). A cascade starts from any non-threat cell
+ * with a shown own number equal to zero. Threats (guard/camera/siren) and the
+ * entry never start one.
+ */
+function isCascadeTriggerType(cell) {
+  if (!cell) return false;
+  if (cell.type === CELL.SIREN) return cell.disabled === true;
+  return (
+    cell.type === CELL.EMPTY ||
+    cell.type === CELL.KEY ||
+    cell.type === CELL.ARTIFACT ||
+    cell.type === CELL.SAFE ||
+    cell.type === CELL.PLAN ||
+    cell.type === CELL.BREAKER ||
+    cell.type === CELL.BREATHER ||
+    cell.type === CELL.EXIT
+  );
+}
+
+function isZeroTriggerCell(cell) {
+  return Boolean(
+    cell && cell.revealed && cell.adjacent === 0 && isCascadeTriggerType(cell),
+  );
 }
 
 function exitLocked(run) {
@@ -598,8 +625,8 @@ export function tryExit(run) {
   };
 }
 
-/** Open a hidden cell, or resolve a tap on an already-open cell. */
-export function openCell(run, index) {
+/** Open one hidden cell, or resolve a tap on an already-open cell. */
+function openCellOnce(run, index) {
   if (run.phase !== PHASE.PLAYING) return noop(run, 'phase');
   if (!isInBounds(run, index)) return noop(run, 'bounds');
 
@@ -928,13 +955,166 @@ export function openCell(run, index) {
 }
 
 /**
+ * BFS zero cascade: every hidden non-threat neighbour of a zero opens through
+ * the ordinary open path, in `neighbors()` row-major order. Hidden cells in a
+ * live camera zone are skipped and stay hidden (marks intact). Stops at LOST.
+ */
+function cascadeFrom(run, startIndex, startEvent, startOpened) {
+  let next = run;
+  const events = startEvent ? [startEvent] : [];
+  const opened = [...startOpened];
+  const queue = [startIndex];
+
+  while (queue.length > 0 && next.phase === PHASE.PLAYING) {
+    const index = queue.shift();
+    const floor = floorOf(next);
+    for (const neighbour of neighbors(index, floor.cols, floor.rows)) {
+      if (next.phase !== PHASE.PLAYING) break;
+      const currentFloor = floorOf(next);
+      const cell = currentFloor.cells[neighbour];
+      if (!cell || cell.revealed) continue;
+      if (inCameraZone(next, neighbour)) continue;
+      const single = openCellOnce(next, neighbour);
+      if (!single.changed) continue;
+      next = single.run;
+      if (single.event) events.push(single.event);
+      opened.push(neighbour);
+      if (next.phase !== PHASE.PLAYING) break;
+      if (single.event?.type === EVENT.LOST) break;
+      const openedCell = floorOf(next).cells[neighbour];
+      if (isZeroTriggerCell(openedCell)) queue.push(neighbour);
+    }
+  }
+
+  return {
+    run: next,
+    changed: true,
+    reason: null,
+    event: events[events.length - 1] ?? null,
+    events,
+    opened,
+  };
+}
+
+/**
+ * Open a hidden cell (possibly cascading) or resolve a tap on an already-open
+ * cell. `event` stays the last event for compatibility; `events` is the full
+ * chronological list and `opened` lists every newly opened cell index.
+ */
+export function openCell(run, index) {
+  if (run.phase !== PHASE.PLAYING) return noop(run, 'phase');
+  if (!isInBounds(run, index)) return noop(run, 'bounds');
+
+  const cell = floorOf(run).cells[index];
+  const wasHidden = !cell.revealed;
+  const single = openCellOnce(run, index);
+  if (!single.event) return single;
+  const opened = wasHidden && single.changed ? [index] : [];
+  if (
+    single.changed &&
+    wasHidden &&
+    single.run.phase === PHASE.PLAYING &&
+    isZeroTriggerCell(floorOf(single.run).cells[index])
+  ) {
+    return cascadeFrom(single.run, index, single.event, opened);
+  }
+  return { ...single, events: [single.event], opened };
+}
+
+/**
+ * Chord on an open EMPTY cell with adjacent > 0: when exactly `adjacent`
+ * hidden neighbours are marked, open every hidden unmarked neighbour in
+ * row-major order through the normal open path (zones charge, threats fire),
+ * resolving any zero cascade immediately. Marked cells are not opened here.
+ */
+export function chordCell(run, index) {
+  if (run.phase !== PHASE.PLAYING) return noop(run, 'phase');
+  if (!isInBounds(run, index)) return noop(run, 'bounds');
+  const floor = floorOf(run);
+  const cell = floor.cells[index];
+  if (!cell || !cell.revealed || cell.type !== CELL.EMPTY) {
+    return { run, changed: false, reason: 'revealed', event: null, events: [], opened: [] };
+  }
+  if (cell.adjacent === 0) {
+    return { run, changed: false, reason: 'zero', event: null, events: [], opened: [] };
+  }
+  const hidden = neighbors(index, floor.cols, floor.rows).filter(
+    (neighbour) => !floor.cells[neighbour].revealed,
+  );
+  if (hidden.length === 0) {
+    return { run, changed: false, reason: 'revealed', event: null, events: [], opened: [] };
+  }
+  const marked = hidden.filter((neighbour) => floor.cells[neighbour].marked);
+  const unmarked = hidden.filter((neighbour) => !floor.cells[neighbour].marked);
+  if (marked.length !== cell.adjacent) {
+    return {
+      run,
+      changed: false,
+      reason: 'chord-need',
+      event: null,
+      events: [],
+      opened: [],
+      marked: marked.length,
+      count: cell.adjacent,
+    };
+  }
+  if (unmarked.length === 0) {
+    return {
+      run,
+      changed: false,
+      reason: 'chord-nothing',
+      event: null,
+      events: [],
+      opened: [],
+      marked: marked.length,
+      count: cell.adjacent,
+    };
+  }
+
+  let next = run;
+  const events = [];
+  const opened = [];
+  for (const target of unmarked) {
+    if (next.phase !== PHASE.PLAYING) break;
+    const targetCell = floorOf(next).cells[target];
+    if (!targetCell || targetCell.revealed) continue;
+    const single = openCellOnce(next, target);
+    if (!single.changed) continue;
+    next = single.run;
+    if (single.event) events.push(single.event);
+    opened.push(target);
+    if (next.phase !== PHASE.PLAYING) break;
+    if (isZeroTriggerCell(floorOf(next).cells[target])) {
+      const cascade = cascadeFrom(next, target, null, []);
+      next = cascade.run;
+      events.push(...cascade.events);
+      opened.push(...cascade.opened);
+      if (next.phase !== PHASE.PLAYING) break;
+    }
+  }
+  if (events.length === 0) {
+    return { run: next, changed: false, reason: 'revealed', event: null, events: [], opened: [] };
+  }
+  return {
+    run: next,
+    changed: true,
+    reason: null,
+    event: events[events.length - 1],
+    events,
+    opened,
+  };
+}
+
+/**
  * Two-tap contract: hidden+unmarked -> mark; hidden+marked or open -> open.
+ * An already-open EMPTY cell resolves a chord instead.
  */
 export function tapCell(run, index) {
   if (run.phase !== PHASE.PLAYING) return noop(run, 'phase');
   if (!isInBounds(run, index)) return noop(run, 'bounds');
 
   const cell = floorOf(run).cells[index];
+  if (cell.revealed && cell.type === CELL.EMPTY) return chordCell(run, index);
   if (cell.revealed || cell.marked) return openCell(run, index);
   return markCell(run, index);
 }

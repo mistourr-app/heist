@@ -1,4 +1,5 @@
 import { PHASE } from '../engine/constants.js';
+import { anyDangerousMark } from '../engine/selectors.js';
 import { ALARM_TWEEN_MS, alarmTweenAt } from './alarm-tween.js';
 import { feedbackFor } from './alarm-feedback.js';
 import { COPY } from './copy.js';
@@ -107,6 +108,13 @@ export function createHud(root, { onPause, onSlot } = {}) {
     );
   }
 
+  /** Endless alarm pulse while a dangerous marked cell exists. */
+  function setRisk(risk) {
+    const on = Boolean(risk);
+    refs.alarm.classList.toggle('is-risk', on);
+    refs.alarmBarFill.classList.toggle('is-risk', on);
+  }
+
   function updateAlarmBar(run) {
     // Percentage of the real track width in the DOM; no fixed pixel maths.
     const ratio = run.alarmMax > 0 ? run.alarm / run.alarmMax : 0;
@@ -142,6 +150,7 @@ export function createHud(root, { onPause, onSlot } = {}) {
 
   function update(run, options = {}) {
     lastRun = run;
+    setRisk(anyDangerousMark(run));
     const sameRun = previousSeed === run.seed;
     const floor = run.floors[run.floorIndex];
     const floorValue = COPY.floorValue(
@@ -261,6 +270,7 @@ export function createHud(root, { onPause, onSlot } = {}) {
     say,
     holdSlot,
     pulseAlarm,
+    setRisk,
     cancelAlarmTween,
     refresh,
   };

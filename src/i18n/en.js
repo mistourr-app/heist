@@ -61,6 +61,11 @@ export const en = {
     mark: 'Marked. Tap again to open. Hold to clear.',
     clear: 'Mark cleared.',
     alreadyOpen: 'Already open.',
+    openedCount: 'Cells opened: {count}.',
+    cascadeEmpty: 'Cells opened: {count}. No threats nearby.',
+    chordNeed: 'Mark {count} nearby: {marked} marked.',
+    chordNothing: 'Neighbours are already open or marked.',
+    markRisk: 'Caution: this step can reach max alarm. Tap again to open.',
     nearbyZero: 'No threats nearby.',
     nearby: '{count} {threat} nearby.',
     threatOne: 'threat',
@@ -167,6 +172,8 @@ export const en = {
     cameraZoneLive: 'zone live',
     cameraZoneSpent: 'zone spent',
     inCameraZone: 'in camera zone, opening costs 10 alarm',
+    chordReady: 'tap opens unmarked neighbours',
+    riskyStep: 'opening may reach max alarm',
     alreadyTriggeredGuard: 'already triggered',
     alreadyTriggeredCamera: 'already triggered',
     key: 'key',
@@ -250,6 +257,7 @@ export const en = {
       items: [
         'Cells are hidden apart from the entry. The first tap marks a cell, the second opens it; a long press clears the mark. Marks are free.',
         'A number in the corner of an open cell counts the guards, cameras and sirens in its eight neighbours. Zero means none nearby.',
+        'A zero opens its neighbours on its own. When every threat next to an open number is marked, tapping it opens the neighbouring unmarked cells.',
       ],
     },
     alarm: {
@@ -278,7 +286,7 @@ export const en = {
       },
       zone: {
         name: 'Live zone',
-        text: 'The eight neighbours of an open camera. The first hidden cell opened in the zone adds 10 to the alarm; then the zone goes out.',
+        text: 'The eight neighbours of an open camera; hidden cells in the zone have a reddish background. The first hidden cell opened in the zone adds 10 to the alarm; then the zone goes out.',
       },
       siren: {
         name: 'Siren',

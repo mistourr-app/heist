@@ -11,6 +11,7 @@ import {
   PLAN_TYPE,
 } from '../engine/constants.js';
 import {
+  chordCell,
   clearMark,
   createRun,
   markCell,
@@ -21,6 +22,7 @@ import { rowsForBox } from '../engine/geometry.js';
 import {
   actionableFor,
   currentFloor,
+  dangerousStep,
   pendingSafeUnlock,
 } from '../engine/selectors.js';
 import { createFeedback } from '../styles/vendor/quiet-grid/quiet-grid-feedback.js';
@@ -1078,20 +1080,30 @@ export function createApp(root) {
     syncResultReturn();
   }
 
-  function checkAlarmThresholds(event) {
-    if (!event) return;
-    const zoneAddsAlarm = event.zoneDelta > 0;
-    if (
-      event.type === EVENT.BREATHER ||
-      (event.type !== EVENT.GUARD &&
-        event.type !== EVENT.CAMERA &&
-        !zoneAddsAlarm)
-    ) {
-      return;
-    }
-    if (event.type === EVENT.CAMERA && event.delta === 0) {
-      return;
-    }
+  function checkAlarmThresholds(eventsInput) {
+    const events = Array.isArray(eventsInput)
+      ? eventsInput
+      : eventsInput
+        ? [eventsInput]
+        : [];
+    if (events.length === 0) return;
+    const raised = events.some((event) => {
+      if (!event) return false;
+      const zoneAddsAlarm = event.zoneDelta > 0;
+      if (
+        event.type === EVENT.BREATHER ||
+        (event.type !== EVENT.GUARD &&
+          event.type !== EVENT.CAMERA &&
+          !zoneAddsAlarm)
+      ) {
+        return false;
+      }
+      if (event.type === EVENT.CAMERA && event.delta === 0) {
+        return false;
+      }
+      return true;
+    });
+    if (!raised) return;
     for (const [level, cue] of [
       [90, CUE.alarm90],
       [60, CUE.alarm60],
@@ -1183,10 +1195,40 @@ export function createApp(root) {
     });
   }
 
+  function pickPrimaryEvent(events) {
+    if (!events || events.length === 0) return null;
+    if (events.length === 1) return events[0];
+    const priority = [
+      EVENT.LOST,
+      EVENT.GUARD,
+      EVENT.CAMERA,
+      EVENT.SIREN,
+      EVENT.ARTIFACT,
+      EVENT.EXIT_FOUND,
+      EVENT.KEY_FOUND,
+      EVENT.PLAN_FOUND,
+      EVENT.BREAKER,
+      EVENT.BREATHER,
+      EVENT.SAFE_LOCKED,
+      EVENT.OPEN_EMPTY,
+    ];
+    for (const type of priority) {
+      const match = events.find((item) => item?.type === type);
+      if (match) return match;
+    }
+    return events[events.length - 1];
+  }
+
   function apply(outcome) {
     const wasPlaying = run.phase === PHASE.PLAYING;
     const beforeAlarm = run.alarm;
-    const event = outcome.event;
+    const events = Array.isArray(outcome.events)
+      ? outcome.events
+      : outcome.event
+        ? [outcome.event]
+        : [];
+    const opened = Array.isArray(outcome.opened) ? outcome.opened : [];
+    const event = pickPrimaryEvent(events);
     run = outcome.run;
     persistRun();
     board.update(run);
@@ -1199,17 +1241,20 @@ export function createApp(root) {
     feedback.setAlarm(run.alarm);
 
     const foundFlight =
-      event?.type === EVENT.PLAN_FOUND
+      events.length === 1 && event?.type === EVENT.PLAN_FOUND
         ? startPlanFoundFlight(event)
-        : event?.type === EVENT.KEY_FOUND
+        : events.length === 1 && event?.type === EVENT.KEY_FOUND
           ? startKeyFoundFlight(event)
           : false;
 
-    if (event?.type === EVENT.SIREN && event.changedNumbers?.length) {
+    const sirenEvent = events.find(
+      (item) => item?.type === EVENT.SIREN && item.changedNumbers?.length,
+    );
+    if (sirenEvent) {
       // Siren v2: recalculated numbers flash once so the change is visible.
-      board.pulseNumbers(event.changedNumbers);
+      board.pulseNumbers(sirenEvent.changedNumbers);
     }
-    if (event?.type === EVENT.BREAKER) {
+    if (events.some((item) => item?.type === EVENT.BREAKER)) {
       // Every already-revealed camera on this floor just went spent.
       board.pulseCells(
         revealedCameraIndexes(currentFloor(run)),
@@ -1217,28 +1262,57 @@ export function createApp(root) {
         380,
       );
     }
-    if (event?.type === EVENT.ARTIFACT && event.keyUsed) {
-      board.pulseCells([event.index], 'is-safe-flash', 400);
+    const safeEvent = events.find(
+      (item) => item?.type === EVENT.ARTIFACT && item.keyUsed,
+    );
+    if (safeEvent) {
+      board.pulseCells([safeEvent.index], 'is-safe-flash', 400);
+    }
+    if (
+      opened.length > 0 &&
+      (opened.length > 1 || events.length > 1) &&
+      !prefersReducedMotion()
+    ) {
+      board.pulseCascade(opened);
     }
 
-    if (outcome.event) {
-      const message = messageFor(outcome.event);
+    if (event) {
+      let message;
+      if (opened.length > 1) {
+        if (event.type === EVENT.OPEN_EMPTY) {
+          message = COPY.cascadeEmpty(opened.length);
+        } else {
+          const main = messageFor(event);
+          message = main
+            ? `${COPY.openedCount(opened.length)} ${main}`
+            : COPY.openedCount(opened.length);
+        }
+      } else if (event.type === EVENT.MARK && dangerousStep(run, event.index)) {
+        message = COPY.markRisk(run.alarmMax);
+      } else {
+        message = messageFor(event);
+      }
       if (message) hud.say(message);
-      if (outcome.event.type === EVENT.GUARD) {
+
+      const lostEvent = events.find((item) => item?.type === EVENT.LOST);
+      if (lostEvent) {
+        alarmFeedback(lostEvent.source === 'camera' ? 'camera' : 'guard');
+      } else if (events.some((item) => item?.type === EVENT.GUARD)) {
         alarmFeedback('guard');
-        if (outcome.event.zoneDelta > 0) alarmFeedback('camera');
-      } else if (outcome.event.type === EVENT.CAMERA) {
-        if (outcome.event.delta !== 0) alarmFeedback('camera');
-      } else if (outcome.event.type === EVENT.LOST) {
-        alarmFeedback(outcome.event.source === 'camera' ? 'camera' : 'guard');
-      } else if (outcome.event.zoneDelta > 0) {
+      } else if (
+        events.some(
+          (item) =>
+            item?.zoneDelta > 0 ||
+            (item?.type === EVENT.CAMERA && item.delta > 0),
+        )
+      ) {
         alarmFeedback('camera');
       }
-      if (!foundFlight) eventFeedback(outcome.event);
-      checkAlarmThresholds(outcome.event);
+      if (!foundFlight) eventFeedback(event);
+      checkAlarmThresholds(events);
     }
 
-    if (outcome.event?.type === EVENT.FLOOR_ADVANCE) {
+    if (event?.type === EVENT.FLOOR_ADVANCE) {
       runEpoch += 1;
       pendingAutoUnlock = false;
       cancelFlights();
@@ -1439,6 +1513,24 @@ export function createApp(root) {
         return;
       }
       apply(tapCell(run, index));
+      return;
+    }
+
+    if (cell.type === CELL.EMPTY) {
+      const outcome = chordCell(run, index);
+      if (outcome.changed) {
+        apply(outcome);
+        return;
+      }
+      if (outcome.reason === 'chord-need') {
+        hud.say(COPY.chordNeed(outcome.count, outcome.marked));
+        return;
+      }
+      if (outcome.reason === 'chord-nothing') {
+        hud.say(COPY.chordNothing);
+        return;
+      }
+      hud.say(COPY.cellDescription(cell, run));
       return;
     }
 

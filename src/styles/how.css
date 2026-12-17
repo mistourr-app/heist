@@ -141,10 +141,16 @@
 .how-glyph--zone::before {
   content: '';
   box-sizing: border-box;
-  inline-size: 8px;
-  block-size: 8px;
-  border: var(--ds-stroke-hair) solid var(--ds-game-enemy);
-  transform: rotate(45deg);
+  inline-size: var(--how-icon-box);
+  block-size: var(--how-icon-box);
+  border: var(--ds-stroke-hair) solid var(--ds-border-strong);
+  background:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0 5px,
+      color-mix(in srgb, var(--ds-game-enemy) 10%, transparent) 5px 6px
+    ),
+    color-mix(in srgb, var(--ds-game-enemy) 14%, var(--ds-cell-bg));
 }
 
 .how-glyph--mark {
