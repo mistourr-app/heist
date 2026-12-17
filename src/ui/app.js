@@ -2,7 +2,14 @@ import {
   HOME_KICKER,
   HOME_WORDMARK,
 } from '../engine/brand.js';
-import { CELL, DEFAULT_COLUMNS, EVENT, PHASE } from '../engine/constants.js';
+import {
+  CELL,
+  DEFAULT_COLUMNS,
+  EVENT,
+  PHASE,
+  PLAN_SLOT,
+  PLAN_TYPE,
+} from '../engine/constants.js';
 import {
   clearMark,
   createRun,
@@ -25,7 +32,7 @@ import {
   TRACK_FADE_OUT,
   TRACK_FALLBACK_MS,
 } from './ana-track.js';
-import { createBoardView } from './board.js';
+import { createBoardView, revealedCameraIndexes } from './board.js';
 import { COPY } from './copy.js';
 import {
   canFlash,
@@ -609,6 +616,7 @@ export function createApp(root) {
 
   function showHome() {
     persistRun();
+    hud.cancelAlarmTween();
     paused = false;
     pauseReturnFocus = null;
     sheetReturnToPause = false;
@@ -1126,17 +1134,77 @@ export function createApp(root) {
     hud.pulseAlarm(source);
   }
 
+  /**
+   * A found plan icon flies from its cell to the matching inventory slot while
+   * the state applies immediately. Arrival plays the normal found cue/vibration;
+   * epoch cancellation drops the flight on restart/floor change.
+   */
+  function startPlanFoundFlight(event) {
+    if (prefersReducedMotion() || gameScreen.hidden) return false;
+    const isEnemy =
+      event.planType === PLAN_TYPE.GUARD || event.slot === PLAN_SLOT.ENEMY;
+    const slotSelector = isEnemy ? '#slot-enemy' : '#slot-object';
+    const iconName = isEnemy ? 'enemyPlan' : 'objectPlan';
+    const slot = root.querySelector(slotSelector);
+    const cell = gridMount.querySelector(`.ds-cell[data-index="${event.index}"]`);
+    const from = cell?.getBoundingClientRect();
+    const to = slot?.getBoundingClientRect();
+    if (!from || !to || from.width === 0 || to.width === 0) return false;
+
+    const epoch = runEpoch;
+    animating = true;
+    const layer = createTrackedFlightLayer();
+    playCue(CUE.planFlight);
+    flyIcon(layer, iconName, from, to).then(() => {
+      discardFlightLayer(layer);
+      if (epoch !== runEpoch) return;
+      animating = false;
+      eventFeedback(event);
+      if (pendingAutoUnlock) autoUnlockIfNeeded();
+    });
+    return true;
+  }
+
   function apply(outcome) {
     const wasPlaying = run.phase === PHASE.PLAYING;
+    const beforeAlarm = run.alarm;
+    const event = outcome.event;
     run = outcome.run;
     persistRun();
     board.update(run);
-    hud.update(run);
+    hud.update(run, {
+      alarmFrom:
+        event?.type === EVENT.BREATHER && run.phase === PHASE.PLAYING
+          ? beforeAlarm
+          : undefined,
+    });
     feedback.setAlarm(run.alarm);
 
-    if (outcome.event?.type === EVENT.SIREN && outcome.event.changedNumbers?.length) {
+    const planFlight =
+      event?.type === EVENT.PLAN_FOUND ? startPlanFoundFlight(event) : false;
+
+    if (event?.type === EVENT.SIREN && event.changedNumbers?.length) {
       // Siren v2: recalculated numbers flash once so the change is visible.
-      board.pulseNumbers(outcome.event.changedNumbers);
+      board.pulseNumbers(event.changedNumbers);
+    }
+    if (event?.type === EVENT.BREAKER) {
+      // Every already-revealed camera on this floor just went spent.
+      board.pulseCells(
+        revealedCameraIndexes(currentFloor(run)),
+        'is-breaker-pulse',
+        380,
+      );
+    }
+    if (event?.type === EVENT.ARTIFACT) {
+      if (event.keyUsed) {
+        board.pulseCells([event.index], 'is-safe-flash', 400);
+      }
+      if (event.floorComplete) {
+        const floor = currentFloor(run);
+        if (floor.cells[floor.exitIndex]?.revealed) {
+          board.pulseCells([floor.exitIndex], 'is-exit-ready', 1320);
+        }
+      }
     }
 
     if (outcome.event) {
@@ -1152,7 +1220,7 @@ export function createApp(root) {
       } else if (outcome.event.zoneDelta > 0) {
         alarmFeedback('camera');
       }
-      eventFeedback(outcome.event);
+      if (!planFlight) eventFeedback(outcome.event);
       checkAlarmThresholds(outcome.event);
     }
 

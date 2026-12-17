@@ -46,12 +46,27 @@ function showsCornerNumber(cell) {
   );
 }
 
-function iconForCell(cell) {
+export function iconForCell(cell) {
   if (cell.type === CELL.PLAN) {
     if (cell.planType === PLAN_TYPE.GUARD) return 'enemyPlan';
     return 'objectPlan';
   }
+  // An opened safe has given up its artifact: it reads as the artifact now.
+  if (cell.type === CELL.SAFE && cell.taken) return 'artifact';
   return ICON_FOR_TYPE[cell.type] ?? null;
+}
+
+/** Revealed camera cells on a floor (including plan-revealed ones). */
+export function revealedCameraIndexes(floor) {
+  if (!floor || !Array.isArray(floor.cells)) return [];
+  const indexes = [];
+  for (let index = 0; index < floor.cells.length; index += 1) {
+    const cell = floor.cells[index];
+    if (cell.type === CELL.CAMERA && cell.revealed === true) {
+      indexes.push(index);
+    }
+  }
+  return indexes;
 }
 
 /**
@@ -196,6 +211,9 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
 
     if (open) {
       button.classList.add(`is-${cell.type}`);
+      if (cell.type === CELL.SAFE && cell.taken) {
+        button.classList.add('is-artifact');
+      }
       if (cell.type === CELL.CAMERA && cell.zone) {
         button.classList.add(`is-zone-${cell.zone}`);
       }
@@ -302,22 +320,31 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
   }
 
   /**
+   * One-shot CSS class pulse on the given cell nodes (Siren number changes,
+   * breaker cameras, safe unlock flash, exit ready). Reduced motion is handled
+   * by the CSS animation kill rules; the class is removed after the window.
+   */
+  function pulseCells(indexes, className, duration = 360) {
+    if (!run || !Array.isArray(indexes) || !className) return;
+    for (const index of indexes) {
+      const button = buttons[index];
+      if (!button) continue;
+      button.classList.remove(className);
+      void button.offsetWidth;
+      button.classList.add(className);
+      window.setTimeout(() => {
+        button.classList.remove(className);
+      }, duration);
+    }
+  }
+
+  /**
    * Siren v2: numbers were recalculated after guards were added. Flash the
    * cells whose numbers changed once (120-200 ms; reduced motion: state only,
    * the CSS kills the animation).
    */
   function pulseNumbers(indexes) {
-    if (!run || !Array.isArray(indexes)) return;
-    for (const index of indexes) {
-      const button = buttons[index];
-      if (!button) continue;
-      button.classList.remove('is-number-pulse');
-      void button.offsetWidth;
-      button.classList.add('is-number-pulse');
-      window.setTimeout(() => {
-        button.classList.remove('is-number-pulse');
-      }, 240);
-    }
+    pulseCells(indexes, 'is-number-pulse', 240);
   }
 
   function onPointerDown(event) {
@@ -473,6 +500,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
 
   return {
     update,
+    pulseCells,
     pulseNumbers,
     refreshLabel,
     focusIndex(index) {

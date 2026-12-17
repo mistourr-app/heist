@@ -1,6 +1,9 @@
+import { PHASE } from '../engine/constants.js';
+import { ALARM_TWEEN_MS, alarmTweenAt } from './alarm-tween.js';
 import { feedbackFor } from './alarm-feedback.js';
 import { COPY } from './copy.js';
 import { createIcon } from './icons.js';
+import { prefersReducedMotion } from './motion.js';
 
 /**
  * HUD composition: labels + values (floor, alarm, artifacts), alarm progress
@@ -77,6 +80,8 @@ export function createHud(root, { onPause, onSlot } = {}) {
 
   const timers = new Map();
   let alarmPulseTimer = null;
+  let alarmTween = null;
+  let alarmTweenToken = 0;
   let previousSeed = null;
   let previous = {
     key: false,
@@ -106,7 +111,33 @@ export function createHud(root, { onPause, onSlot } = {}) {
     refs.alarmBarFill.style.width = `${percent}%`;
   }
 
-  function update(run) {
+  function cancelAlarmTween() {
+    alarmTweenToken += 1;
+    if (!alarmTween) return;
+    if (alarmTween.isRaf) window.cancelAnimationFrame(alarmTween.id);
+    else window.clearTimeout(alarmTween.id);
+    alarmTween = null;
+  }
+
+  function requestTweenFrame(callback) {
+    if (typeof window.requestAnimationFrame === 'function') {
+      const id = window.requestAnimationFrame(callback);
+      alarmTween = { id, isRaf: true };
+    } else {
+      const id = window.setTimeout(() => callback(performance.now()), 16);
+      alarmTween = { id, isRaf: false };
+    }
+  }
+
+  function syncAlarmClass(value, max, extraLong = false) {
+    const text = COPY.alarmValue(value, max);
+    refs.hud.classList.toggle(
+      'hud--long-values',
+      extraLong || text.length > 5,
+    );
+  }
+
+  function update(run, options = {}) {
     lastRun = run;
     const sameRun = previousSeed === run.seed;
     const floor = run.floors[run.floorIndex];
@@ -119,11 +150,46 @@ export function createHud(root, { onPause, onSlot } = {}) {
       'aria-label',
       `${COPY.floorLabel} ${floorValue}`,
     );
+
+    // Any new state cancels a running counter tween first: loss, floor
+    // change, restart and ordinary updates always land on the exact value.
+    cancelAlarmTween();
     const alarmValue = COPY.alarmValue(run.alarm, run.alarmMax);
-    refs.alarm.textContent = alarmValue;
-    // Longer values (e.g. 30/100, 100/100) need the compact stats step so the
-    // row stays inside the HUD and clear of the pause button (hud.css).
-    refs.hud.classList.toggle('hud--long-values', alarmValue.length > 5);
+    const alarmFrom = options.alarmFrom;
+    const canTween =
+      Number.isFinite(alarmFrom) &&
+      alarmFrom > run.alarm &&
+      run.phase === PHASE.PLAYING &&
+      !prefersReducedMotion();
+
+    if (canTween) {
+      const from = alarmFrom;
+      const to = run.alarm;
+      const token = alarmTweenToken;
+      refs.alarm.textContent = COPY.alarmValue(from, run.alarmMax);
+      syncAlarmClass(from, run.alarmMax, alarmValue.length > 5);
+      const startedAt = performance.now();
+      const step = (now) => {
+        if (token !== alarmTweenToken) return;
+        const elapsed = Math.max(0, now - startedAt);
+        const progress = Math.min(1, elapsed / ALARM_TWEEN_MS);
+        if (progress >= 1) {
+          alarmTween = null;
+          refs.alarm.textContent = COPY.alarmValue(to, run.alarmMax);
+          syncAlarmClass(to, run.alarmMax);
+          return;
+        }
+        const value = alarmTweenAt(from, to, progress);
+        refs.alarm.textContent = COPY.alarmValue(value, run.alarmMax);
+        requestTweenFrame(step);
+      };
+      requestTweenFrame(step);
+    } else {
+      refs.alarm.textContent = alarmValue;
+      // Longer values (e.g. 30/100, 100/100) need the compact stats step so
+      // the row stays inside the HUD and clear of the pause button (hud.css).
+      syncAlarmClass(run.alarm, run.alarmMax);
+    }
     refs.alarmStat.setAttribute(
       'aria-label',
       `${COPY.alarmLabel} ${alarmValue}`,
@@ -187,5 +253,12 @@ export function createHud(root, { onPause, onSlot } = {}) {
     if (lastRun) update(lastRun);
   }
 
-  return { update, say, holdSlot, pulseAlarm, refresh };
+  return {
+    update,
+    say,
+    holdSlot,
+    pulseAlarm,
+    cancelAlarmTween,
+    refresh,
+  };
 }

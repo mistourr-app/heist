@@ -114,32 +114,38 @@
   color: var(--threat-neutral-fg);
 }
 
-/* Threat badge: a boxed corner number, not a bare annotation. */
+/* Threat badge: a boxed corner number, not a bare annotation. Its box, type
+   and inset scale from the measured cell edge: at 60 px it is 15 x 14 with
+   10 px type and a 2 px inset; F2 (44.6) and F3 (35.5) shrink proportionally,
+   with an 8 px floor so the digit stays legible. */
 #grid .cell-badge {
   display: grid;
   place-items: center;
-  min-width: 15px;
-  height: 14px;
-  padding: 0 2px;
+  width: calc(var(--ds-cell-size, 60px) * 0.25);
+  height: calc(var(--ds-cell-size, 60px) * 0.2334);
+  padding: 0;
   overflow: hidden;
   border: 1px solid var(--cell-ink);
   background: var(--cell-paper);
   color: var(--cell-ink);
+  font-size: max(8px, calc(var(--ds-cell-size, 60px) * 0.1667));
+  line-height: 1;
+  top: calc(var(--ds-cell-size, 60px) * 0.0333);
+  left: calc(var(--ds-cell-size, 60px) * 0.0333);
   pointer-events: none;
 }
 
-/* The 24x24 icon frame is the icon's real size: stretch the whole square to
-   the cell on every floor and layout. Corner-numbered cells keep the same
-   100% glyph; the opaque paper badge sits above it (z-index 2), so the number
-   stays readable without shrinking or offsetting the icon. */
+/* Icons fill 75% of the cell (F1/F2/F3 all receive --ds-cell-size). The
+   opaque paper badge sits above the glyph (z-index 2), so corner numbers stay
+   readable without offsetting the icon. */
 #grid .ds-cell__icon {
-  width: var(--ds-cell-size, 40px);
-  height: var(--ds-cell-size, 40px);
+  width: calc(var(--ds-cell-size, 40px) * 0.75);
+  height: calc(var(--ds-cell-size, 40px) * 0.75);
 }
 
 #grid .has-corner .ds-cell__icon {
-  width: var(--ds-cell-size, 40px);
-  height: var(--ds-cell-size, 40px);
+  width: calc(var(--ds-cell-size, 40px) * 0.75);
+  height: calc(var(--ds-cell-size, 40px) * 0.75);
 }
 
 /* Experimental V1 camera zone. The markers are shapes (diamond, ring, dot,
@@ -193,12 +199,82 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  #grid .ds-cell.is-number-pulse {
-    animation: none;
+/* Safe opened with the key: one short flash while the glyph swaps to the
+   artifact. Reduced motion: the icon changes instantly, no flash. */
+#grid .ds-cell.is-safe-flash {
+  animation: safe-artifact-flash 380ms ease-out;
+}
+
+@keyframes safe-artifact-flash {
+  0% {
+    box-shadow: inset 0 0 0 0 transparent;
+    background: var(--cell-paper);
+  }
+
+  45% {
+    box-shadow: inset 0 0 0 2px var(--artifact-yellow);
+    background: color-mix(in srgb, var(--artifact-yellow) 32%, var(--cell-paper));
+  }
+
+  100% {
+    box-shadow: inset 0 0 0 0 transparent;
+    background: var(--cell-paper);
   }
 }
 
-[data-motion="reduced"] #grid .ds-cell.is-number-pulse {
+/* Breaker: every revealed camera on the floor flashes once as it goes spent. */
+#grid .ds-cell.is-breaker-pulse {
+  animation: breaker-camera-pulse 360ms ease-out;
+}
+
+@keyframes breaker-camera-pulse {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 0 transparent;
+  }
+
+  40% {
+    box-shadow: inset 0 0 0 3px var(--ds-cell-active-fg);
+  }
+}
+
+/* Third artifact collected and the exit is already open: draw the eye to the
+   exit twice, then return to the normal active state. */
+#grid .ds-cell.is-exit-ready {
+  animation: exit-ready-pulse 650ms ease-out 2;
+}
+
+@keyframes exit-ready-pulse {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 0 transparent;
+  }
+
+  45% {
+    box-shadow: inset 0 0 0 3px var(--ds-cell-active-fg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #grid .ds-cell.is-number-pulse,
+  #grid .ds-cell.is-safe-flash,
+  #grid .ds-cell.is-breaker-pulse {
+    animation: none;
+  }
+
+  #grid .ds-cell.is-exit-ready {
+    animation: none;
+    box-shadow: inset 0 0 0 3px var(--ds-cell-active-fg);
+  }
+}
+
+[data-motion="reduced"] #grid .ds-cell.is-number-pulse,
+[data-motion="reduced"] #grid .ds-cell.is-safe-flash,
+[data-motion="reduced"] #grid .ds-cell.is-breaker-pulse {
   animation: none;
+}
+
+[data-motion="reduced"] #grid .ds-cell.is-exit-ready {
+  animation: none;
+  box-shadow: inset 0 0 0 3px var(--ds-cell-active-fg);
 }
