@@ -105,7 +105,7 @@ export function threatStateFor(cell, floor) {
 
 /**
  * DOM board. Renders action state (passive paper / active ochre) and type as a
- * Phosphor fill icon. Numbers stay numbers; no type letters on cells.
+ * Figma icon from icons.js. Numbers stay numbers; no type letters on cells.
  */
 export function createBoardView({ mount, boardLabel, onTap, onClear }) {
   let run = null;

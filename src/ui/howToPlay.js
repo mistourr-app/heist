@@ -3,8 +3,8 @@
  * is safe and can be rebuilt on every language switch.
  *
  * The layout is five sections: goal, moves, alarm, icon legend and saving.
- * Icons come from the vendored Phosphor set; the live zone and the mark are
- * CSS glyphs because they have no icon in the set.
+ * Icons come from the shared Figma icon set (icons.js); the live zone and the
+ * mark are CSS glyphs because they have no icon in the set.
  */
 
 import { COPY } from './copy.js';

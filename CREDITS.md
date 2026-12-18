@@ -17,42 +17,7 @@
 
 - **Figma SUM `Icons Flatten` (24×24, multi-path):** `guard`, `camera`, `key`,
   `objectPlan`, `enemyPlan`, `artifact`, `artifactEmpty`, `entry`, `exit`,
-  `safe`, `breaker`, `siren`, `sirenOff` — inlined into `src/ui/icons.js`
-  from the SUM file, page Quiet, section `2264:743` (2026-12-17).
-- **`breather`** keeps the legacy Phosphor `assets/fill` path (256 grid,
-  Phosphor Icons, MIT) until Director supplies the new glyph.
-
-## Phosphor Icons (legacy Breather)
-
-The remaining legacy glyph is vendored inline from
-[Phosphor Icons](https://phosphoricons.com/), `assets/fill` set.
-
-Copyright (c) 2023 Phosphor Icons  
-License: MIT  
-Source: <https://github.com/phosphor-icons/core>
-
-Icon still used: `breather` (three flowing ribbons; 256 grid).
-
-```text
-MIT License
-
-Copyright (c) 2023 Phosphor Icons
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+  `safe`, `breaker`, `breather`, `siren`, `sirenOff` — inlined into
+  `src/ui/icons.js` from the SUM file, page Quiet, section `2264:743`
+  (updated export 2026-12-18: new Bribe `breather`, updated `breaker` and
+  `entry`). No third-party icon set is used.
