@@ -10,13 +10,8 @@ export const DEFAULT_COLUMNS = 10;
 export const COLUMNS_MIN = 10;
 export const COLUMNS_MAX = 12;
 
-export const DEFAULT_ROWS = 16;
 export const ROWS_MIN = 4;
 export const ROWS_MAX = 64;
-
-/** Rows fitted to a measured grid box. */
-export const MIN_FIT_ROWS = 8;
-export const MAX_FIT_ROWS = 28;
 
 export const FLOOR_COUNT = 3;
 export const ARTIFACT_TARGET = 9;

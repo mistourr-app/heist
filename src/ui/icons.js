@@ -134,20 +134,6 @@ const ICONS = Object.freeze({
       P('M22 9.5C22 10.3284 21.3284 11 20.5 11C19.6716 11 19 10.3284 19 9.5C19 8.67157 19.6716 8 20.5 8C21.3284 8 22 8.67157 22 9.5Z'),
     ],
   },
-  // Crossed-out siren: same glyph with a diagonal cut through it.
-  sirenOff: {
-    viewBox: '0 0 24 24',
-    paths: [
-      P(
-        'M12 4C15.0881 4 17.7069 6.00034 18.6367 8.77539C18.5492 9.0002 18.5 9.24425 18.5 9.5C18.5 10.0038 18.6877 10.4628 18.9951 10.8145C18.9967 10.8761 19 10.9379 19 11C19 14.866 15.866 18 12 18C8.13401 18 5 14.866 5 11C5 7.13401 8.13401 4 12 4ZM12 10C11.4477 10 11 10.4477 11 11C11 11.5523 11.4477 12 12 12C12.5523 12 13 11.5523 13 11C13 10.4477 12.5523 10 12 10Z',
-        'evenodd',
-      ),
-      P('M16 20.4997C16 20.7758 15.7761 20.9997 15.5 20.9997H8.5C8.22386 20.9997 8 20.7758 8 20.4997V18.2742C8 18.1202 8.16728 18.0233 8.30382 18.0946C9.40948 18.6721 10.6662 18.9997 12 18.9997C13.3338 18.9997 14.5905 18.6721 15.6962 18.0946C15.8327 18.0233 16 18.1202 16 18.2742V20.4997Z'),
-      P('M19.523 11.5789C19.5335 11.4303 19.6958 11.3373 19.8362 11.3869C20.0439 11.4603 20.2672 11.5005 20.5 11.5005C20.6298 11.5005 20.7564 11.4871 20.8791 11.4627C21.0123 11.4361 21.1465 11.53 21.1445 11.6658C21.1084 14.1655 20.0832 17.7543 16.797 19.8214C16.6667 19.9034 16.5 19.808 16.5 19.6541V17.6034C16.5 17.5388 16.5309 17.4788 16.5824 17.4399C17.6007 16.67 19.3079 14.6177 19.523 11.5789Z'),
-      P('M22 9.5C22 10.3284 21.3284 11 20.5 11C19.6716 11 19 10.3284 19 9.5C19 8.67157 19.6716 8 20.5 8C21.3284 8 22 8.67157 22 9.5Z'),
-    ],
-    cutouts: ['M3.2 4.6L4.6 3.2L20.8 19.4L19.4 20.8Z'],
-  },
   // Breather is the Bribe / Взятка cell in game; the save key is kept.
   // Figma Bribe: envelope, ribbon and banknote, 3 paths on the 24x24 frame.
   breather: {
@@ -169,8 +155,6 @@ export function iconEntry(name) {
   return ICONS[name] ?? null;
 }
 
-let maskCounter = 0;
-
 export function createIcon(name, className = 'icon') {
   const entry = ICONS[name];
   if (!entry) return null;
@@ -185,39 +169,13 @@ export function createIcon(name, className = 'icon') {
   svg.setAttribute('focusable', 'false');
   svg.setAttribute('class', className);
 
-  let parent = svg;
-  if (Array.isArray(entry.cutouts) && entry.cutouts.length > 0) {
-    maskCounter += 1;
-    const maskId = `icon-cut-${maskCounter}`;
-    const defs = document.createElementNS(SVG_NS, 'defs');
-    const mask = document.createElementNS(SVG_NS, 'mask');
-    mask.setAttribute('id', maskId);
-    const backdrop = document.createElementNS(SVG_NS, 'rect');
-    backdrop.setAttribute('width', '24');
-    backdrop.setAttribute('height', '24');
-    backdrop.setAttribute('fill', '#fff');
-    mask.appendChild(backdrop);
-    for (const d of entry.cutouts) {
-      const cut = document.createElementNS(SVG_NS, 'path');
-      cut.setAttribute('d', d);
-      cut.setAttribute('fill', '#000');
-      mask.appendChild(cut);
-    }
-    defs.appendChild(mask);
-    svg.appendChild(defs);
-    const group = document.createElementNS(SVG_NS, 'g');
-    group.setAttribute('mask', `url(#${maskId})`);
-    svg.appendChild(group);
-    parent = group;
-  }
-
   for (const item of paths) {
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', item.d);
     if (item.fillRule && item.fillRule !== 'nonzero') {
       path.setAttribute('fill-rule', item.fillRule);
     }
-    parent.appendChild(path);
+    svg.appendChild(path);
   }
   return svg;
 }

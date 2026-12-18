@@ -8,8 +8,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f3ecdf",
-  "theme_color": "#f3ecdf",
+  "background_color": "#f3efe4",
+  "theme_color": "#f3efe4",
   "categories": ["games", "puzzle"],
   "icons": [
     {
