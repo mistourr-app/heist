@@ -30,28 +30,11 @@
 }
 
 #grid .is-breaker {
-  --cell-color: var(--cell-ink);
+  --cell-color: var(--key-green);
 }
 
 #grid .is-breather {
-  --cell-color: var(--cell-ink);
-}
-
-/* Breather after use: muted ink, crossed out, still numbered. */
-#grid .ds-cell.is-breather-taken {
-  --ds-cell-fg: var(--ds-cell-note);
-}
-
-#grid .ds-cell.is-breather-taken::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 68%;
-  height: 1px;
-  background: var(--cell-ink);
-  transform: translate(-50%, -50%) rotate(-45deg);
-  pointer-events: none;
+  --cell-color: var(--key-green);
 }
 
 /* Siren v2: a threat, same enemy ink as guard/camera. */
@@ -234,9 +217,10 @@
   }
 }
 
-/* Breaker: every revealed camera on the floor flashes once as it goes spent. */
+/* Breaker: every revealed camera on the floor flashes once as it goes spent:
+   a 3px inset ring plus a light veil over the neutralized fill. */
 #grid .ds-cell.is-breaker-pulse {
-  animation: breaker-camera-pulse 360ms ease-out;
+  animation: breaker-camera-pulse 430ms ease-out;
 }
 
 @keyframes breaker-camera-pulse {
@@ -246,7 +230,9 @@
   }
 
   40% {
-    box-shadow: inset 0 0 0 3px var(--ds-cell-active-fg);
+    box-shadow:
+      inset 0 0 0 3px var(--ds-cell-active-fg),
+      inset 0 0 0 999px color-mix(in srgb, var(--ds-cell-active-fg) 24%, transparent);
   }
 }
 

@@ -332,9 +332,7 @@ export const COPY = Object.freeze({
       return t('descriptions.cell.breaker');
     }
     if (cell.type === CELL.BREATHER) {
-      return cell.taken
-        ? t('descriptions.cell.breatherUsed')
-        : t('descriptions.cell.breather');
+      return t('descriptions.cell.breather');
     }
     if (cell.type === CELL.PLAN) {
       return cell.planType === PLAN_TYPE.GUARD
@@ -431,8 +429,7 @@ export const COPY = Object.freeze({
       )}`;
     }
     if (cell.type === CELL.BREATHER) {
-      const state = cell.taken ? `, ${t('aria.breatherUsed')}` : '';
-      return `${base}, ${t('aria.breather')}${state}, ${threatsNearby(
+      return `${base}, ${t('aria.breather')}, ${threatsNearby(
         cell.adjacent,
       )}`;
     }

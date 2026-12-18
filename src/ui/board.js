@@ -240,9 +240,6 @@ export function createBoardView({ mount, boardLabel, onTap, onClear }) {
       if (threatState) {
         button.classList.add(`is-threat-${threatState}`);
       }
-      if (cell.type === CELL.BREATHER && cell.taken) {
-        button.classList.add('is-breather-taken');
-      }
       if (cell.type === CELL.EMPTY) {
         setIcon(button, value, null);
         value.textContent = String(cell.adjacent);

@@ -1308,7 +1308,7 @@ export function createApp(root) {
       board.pulseCells(
         revealedCameraIndexes(currentFloor(run)),
         'is-breaker-pulse',
-        380,
+        440,
       );
     }
     const safeEvent = events.find(
