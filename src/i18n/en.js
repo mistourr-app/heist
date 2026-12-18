@@ -87,12 +87,12 @@ export const en = {
       'Guard and camera zone spent: +{delta}. Alarm {alarm}/{max}.',
     zoneSuffix: ' Camera zone spent: +{delta}. Alarm {alarm}/{max}.',
     breaker: 'Breaker. Cameras on this floor are off. Alarm {alarm}/{max}.',
-    breather: 'Breather. Alarm -{delta}. Alarm {alarm}/{max}.',
-    breatherZero: 'Breather. No alarm to lower. Alarm {alarm}/{max}.',
+    breather: 'Bribe. Alarm -{delta}. Alarm {alarm}/{max}.',
+    breatherZero: 'Bribe. No alarm to lower. Alarm {alarm}/{max}.',
     breatherZone:
-      'Breather. Alarm -{delta}; camera zone spent: +{zoneDelta}. Alarm {alarm}/{max}.',
+      'Bribe. Alarm -{delta}; camera zone spent: +{zoneDelta}. Alarm {alarm}/{max}.',
     breatherZeroZone:
-      'Breather. No alarm to lower; camera zone spent: +{zoneDelta}. Alarm {alarm}/{max}.',
+      'Bribe. No alarm to lower; camera zone spent: +{zoneDelta}. Alarm {alarm}/{max}.',
     lost: 'Caught. Alarm {max}/{max}.',
     keyFound: 'Key found. It opens the locked safe on this floor.',
     planObject: 'Object plan found. It applies on the next floor.',
@@ -142,8 +142,8 @@ export const en = {
         'Key collected. It opens the locked safe on this floor.',
       key: 'Key.',
       breaker: 'Breaker. Cameras on this floor are off.',
-      breather: 'Breather. Lowers the alarm by up to 30.',
-      breatherUsed: 'Breather. Already used.',
+      breather: 'Bribe. Lowers the alarm by up to 30.',
+      breatherUsed: 'Bribe. Already used.',
       planObject: 'Object plan. It applies on the next floor.',
       planEnemy: 'Security plan. It applies on the next floor.',
       artifact: 'Artifact collected. {count}/{target} this floor.',
@@ -180,7 +180,7 @@ export const en = {
     key: 'key',
     breaker: 'breaker',
     breakerOff: 'cameras on this floor are off',
-    breather: 'breather',
+    breather: 'bribe',
     breatherUsed: 'used',
     planObject: 'object plan',
     planEnemy: 'security plan',
@@ -264,7 +264,7 @@ export const en = {
     alarm: {
       title: 'Alarm',
       items: [
-        'The alarm starts at 0 and carries over to the next floor. Guards, cameras and sirens raise it; only the Breather on floors 2 and 3 can lower it, by up to 30.',
+        'The alarm starts at 0 and carries over to the next floor. Guards, cameras and sirens raise it; only the Bribe on floors 2 and 3 can lower it, by up to 30.',
         'At 100 the heist is stopped and the floor is revealed. Each icon below shows what adds alarm.',
       ],
     },
@@ -298,7 +298,7 @@ export const en = {
         text: 'On floors 2 and 3. Opens for 0 and switches off every camera on the floor.',
       },
       breather: {
-        name: 'Breather',
+        name: 'Bribe',
         text: 'On floors 2 and 3. Opens for 0 and lowers the alarm by 30, never below 0. Then the live zone applies, if any.',
       },
       entry: {
