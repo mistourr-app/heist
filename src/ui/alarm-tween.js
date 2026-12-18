@@ -1,5 +1,5 @@
 /**
- * Pure alarm-counter tween helper for the Breather rollback. The HUD drives it
+ * Pure alarm-counter tween helper for the bribe rollback. The HUD drives it
  * with requestAnimationFrame; the bar transition reads the same duration via
  * the --alarm-tween-ms custom property.
  */

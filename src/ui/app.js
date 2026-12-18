@@ -723,17 +723,17 @@ export function createApp(root) {
       case EVENT.BREAKER:
         message = COPY.breaker(event.alarm ?? run.alarm, run.alarmMax);
         break;
-      case EVENT.BREATHER: {
+      case EVENT.BRIBE: {
         const alarm = event.alarm ?? run.alarm;
         const drop = event.drop ?? 0;
         if (event.zoneDelta > 0) {
           return drop > 0
-            ? COPY.breatherZone(drop, event.zoneDelta, alarm, run.alarmMax)
-            : COPY.breatherZeroZone(event.zoneDelta, alarm, run.alarmMax);
+            ? COPY.bribeZone(drop, event.zoneDelta, alarm, run.alarmMax)
+            : COPY.bribeZeroZone(event.zoneDelta, alarm, run.alarmMax);
         }
         return drop > 0
-          ? COPY.breather(drop, alarm, run.alarmMax)
-          : COPY.breatherZero(alarm, run.alarmMax);
+          ? COPY.bribe(drop, alarm, run.alarmMax)
+          : COPY.bribeZero(alarm, run.alarmMax);
       }
       case EVENT.KEY_FOUND:
         message = COPY.keyFound;
@@ -1078,7 +1078,7 @@ export function createApp(root) {
       if (!event) return false;
       const zoneAddsAlarm = event.zoneDelta > 0;
       if (
-        event.type === EVENT.BREATHER ||
+        event.type === EVENT.BRIBE ||
         (event.type !== EVENT.GUARD &&
           event.type !== EVENT.CAMERA &&
           !zoneAddsAlarm)
@@ -1257,7 +1257,7 @@ export function createApp(root) {
       EVENT.KEY_FOUND,
       EVENT.PLAN_FOUND,
       EVENT.BREAKER,
-      EVENT.BREATHER,
+      EVENT.BRIBE,
       EVENT.SAFE_LOCKED,
       EVENT.OPEN_EMPTY,
     ];
@@ -1283,7 +1283,7 @@ export function createApp(root) {
     board.update(run);
     hud.update(run, {
       alarmFrom:
-        event?.type === EVENT.BREATHER && run.phase === PHASE.PLAYING
+        event?.type === EVENT.BRIBE && run.phase === PHASE.PLAYING
           ? beforeAlarm
           : undefined,
     });

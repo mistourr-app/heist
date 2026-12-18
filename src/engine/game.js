@@ -10,7 +10,7 @@ import {
   ALARM_MAX,
   ARTIFACT_TARGET,
   ARTIFACTS_PER_FLOOR,
-  BREATHER_ALARM,
+  BRIBE_ALARM,
   CAMERA_ALARM,
   CELL,
   EVENT,
@@ -26,7 +26,6 @@ import {
 import {
   countDanger,
   generateFloor,
-  objectPlanOutcomeFor,
   showsAdjacentNumber,
   threatAlarm,
 } from './floor.js';
@@ -101,7 +100,7 @@ function isCascadeTriggerType(cell) {
     cell.type === CELL.SAFE ||
     cell.type === CELL.PLAN ||
     cell.type === CELL.BREAKER ||
-    cell.type === CELL.BREATHER ||
+    cell.type === CELL.BRIBE ||
     cell.type === CELL.EXIT
   );
 }
@@ -375,23 +374,16 @@ function applySirenEffect(run, index) {
   };
 }
 
-function objectPlanOutcome(sourceFloor, seed) {
-  if (!sourceFloor) return OBJECT_PLAN_OUTCOMES[0];
+function objectPlanOutcome(sourceFloor) {
+  if (!sourceFloor) return null;
   const index = sourceFloor.objectPlanIndex;
   const cell =
     Number.isInteger(index) && sourceFloor.cells
       ? sourceFloor.cells[index]
       : null;
-  if (cell && OBJECT_PLAN_OUTCOMES.includes(cell.planOutcome)) {
-    return cell.planOutcome;
-  }
-  // Legacy saves predate planOutcome: derive it with the same floor RNG.
-  return objectPlanOutcomeFor({
-    cols: sourceFloor.cols,
-    rows: sourceFloor.rows,
-    seed,
-    floorIndex: sourceFloor.index,
-  });
+  return cell && OBJECT_PLAN_OUTCOMES.includes(cell.planOutcome)
+    ? cell.planOutcome
+    : null;
 }
 
 function applyPlansToFloor(floor, inventory, seed, sourceFloor) {
@@ -401,7 +393,7 @@ function applyPlansToFloor(floor, inventory, seed, sourceFloor) {
   let sirenDisabled = false;
 
   if (inventory.objectPlan) {
-    outcome = objectPlanOutcome(sourceFloor, seed);
+    outcome = objectPlanOutcome(sourceFloor);
     if (outcome === 'key') {
       key = true;
       revealPlannedCell(cells, floor.keyIndex, {
@@ -804,10 +796,10 @@ function openCellOnce(run, index) {
     };
   }
 
-  if (cell.type === CELL.BREATHER) {
+  if (cell.type === CELL.BRIBE) {
     // Opens for 0. The alarm drops first (never below 0), then the ordinary
     // live-zone check still runs for this cell.
-    const newAlarm = Math.max(0, run.alarm - BREATHER_ALARM);
+    const newAlarm = Math.max(0, run.alarm - BRIBE_ALARM);
     const drop = run.alarm - newAlarm;
     const next = updateCell(run, index, {
       ...revealedPatch(),
@@ -821,7 +813,7 @@ function openCellOnce(run, index) {
         changed: true,
         reason: null,
         event: {
-          type: EVENT.BREATHER,
+          type: EVENT.BRIBE,
           index,
           drop,
           alarm: newAlarm,

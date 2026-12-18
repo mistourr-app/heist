@@ -10,7 +10,6 @@ export const DEFAULT_COLUMNS = 10;
 export const COLUMNS_MIN = 10;
 export const COLUMNS_MAX = 12;
 
-export const ROWS_MIN = 4;
 export const ROWS_MAX = 64;
 
 export const FLOOR_COUNT = 3;
@@ -50,7 +49,7 @@ export const CELL = Object.freeze({
   CAMERA: 'camera',
   BREAKER: 'breaker',
   SIREN: 'siren',
-  BREATHER: 'breather',
+  BRIBE: 'bribe',
 });
 
 /**
@@ -79,11 +78,11 @@ export const SIREN_FLOORS = Object.freeze([1, 2]);
 /** New guards spawned when a siren opens, per floor index (F2 = 2, F3 = 3). */
 export const SIREN_ADDED_GUARDS = Object.freeze([0, 2, 3]);
 
-/** Floors that carry one hidden breather cell (F2 = 1, F3 = 2). */
-export const BREATHER_FLOORS = Object.freeze([1, 2]);
+/** Floors that carry one hidden bribe cell (F2 = 1, F3 = 2). */
+export const BRIBE_FLOORS = Object.freeze([1, 2]);
 
-/** Alarm lowered by a breather, never below zero. */
-export const BREATHER_ALARM = 30;
+/** Alarm lowered by a bribe, never below zero. */
+export const BRIBE_ALARM = 30;
 
 export const PLAN_SLOT = Object.freeze({
   OBJECT: 'object',
@@ -111,7 +110,7 @@ export const EVENT = Object.freeze({
   EXIT_FOUND: 'exit-found',
   EXIT_LOCKED: 'exit-locked',
   BREAKER: 'breaker',
-  BREATHER: 'breather',
+  BRIBE: 'bribe',
   FLOOR_ADVANCE: 'floor-advance',
   WON: 'won',
   ALREADY_OPEN: 'already-open',

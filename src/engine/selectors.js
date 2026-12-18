@@ -210,7 +210,7 @@ export function cellView(run, index) {
         cell.type === CELL.SAFE ||
         cell.type === CELL.PLAN ||
         cell.type === CELL.BREAKER ||
-        cell.type === CELL.BREATHER ||
+        cell.type === CELL.BRIBE ||
         (cell.type === CELL.SIREN && cell.disabled === true))
         ? cell.adjacent
         : null,

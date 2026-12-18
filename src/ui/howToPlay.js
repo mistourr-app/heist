@@ -27,7 +27,7 @@ const GROUPS = Object.freeze([
     items: [
       ['entry', 'icon', 'neutral'],
       ['key', 'icon', 'key'],
-      ['breather', 'icon', 'neutral'],
+      ['bribe', 'icon', 'neutral'],
       ['safe', 'icon', 'artifact'],
       ['artifact', 'icon', 'artifact'],
       ['exit', 'icon', 'exit'],

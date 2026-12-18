@@ -30,7 +30,7 @@ const ICON_FOR_TYPE = {
   [CELL.SAFE]: 'safe',
   [CELL.BREAKER]: 'breaker',
   [CELL.SIREN]: 'siren',
-  [CELL.BREATHER]: 'breather',
+  [CELL.BRIBE]: 'bribe',
 };
 
 const CORNER_NUMBER_TYPES = new Set([
@@ -41,7 +41,7 @@ const CORNER_NUMBER_TYPES = new Set([
   CELL.SAFE,
   CELL.PLAN,
   CELL.BREAKER,
-  CELL.BREATHER,
+  CELL.BRIBE,
 ]);
 
 function showsCornerNumber(cell) {

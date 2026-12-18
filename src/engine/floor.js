@@ -12,7 +12,7 @@
 import {
   ARTIFACTS_PER_FLOOR,
   BREAKER_FLOORS,
-  BREATHER_FLOORS,
+  BRIBE_FLOORS,
   CAMERA_ALARM,
   CELL,
   GUARD_ALARM,
@@ -35,7 +35,7 @@ const NUMBERED_TYPES = new Set([
   CELL.SAFE,
   CELL.PLAN,
   CELL.BREAKER,
-  CELL.BREATHER,
+  CELL.BRIBE,
 ]);
 
 /**
@@ -320,25 +320,25 @@ export function generateFloor({
     }
   }
 
-  // Breather: one hidden pick-up on F2/F3, picked after the siren from the
+  // bribe: one hidden pick-up on F2/F3, picked after the siren from the
   // remaining EMPTY cells with its own RNG so every earlier position stays put.
-  let breatherIndex = null;
-  if (BREATHER_FLOORS.includes(floorIndex)) {
+  let bribeIndex = null;
+  if (BRIBE_FLOORS.includes(floorIndex)) {
     const emptyIndexes = allIndexes(cols, rows).filter(
       (index) => cells[index].type === CELL.EMPTY,
     );
-    const breatherRng = mulberry32(
-      hashSeed(`casing:breather:${cols}x${rows}:${seed >>> 0}:f${floorIndex}`),
+    const bribeRng = mulberry32(
+      hashSeed(`casing:bribe:${cols}x${rows}:${seed >>> 0}:f${floorIndex}`),
     );
-    breatherIndex = pick(breatherRng, emptyIndexes);
-    if (breatherIndex !== null) {
-      cells[breatherIndex] = makeCell(CELL.BREATHER);
+    bribeIndex = pick(bribeRng, emptyIndexes);
+    if (bribeIndex !== null) {
+      cells[bribeIndex] = makeCell(CELL.BRIBE);
     }
   }
 
   // Numbers are final after the siren lands: it counts as a threat. The siren
   // cell itself keeps a number too (shown once an Object plan disables it).
-  // The breather is numbered like any other item cell.
+  // The bribe is numbered like any other item cell.
   for (let index = 0; index < total; index += 1) {
     const cell = cells[index];
     if (showsAdjacentNumber(cell) || cell.type === CELL.SIREN) {
@@ -366,7 +366,7 @@ export function generateFloor({
     neutralized: false,
     sirenIndex,
     addedGuards: [],
-    breatherIndex,
+    bribeIndex,
   };
 }
 

@@ -21,7 +21,7 @@ const HOW_ENTITIES = Object.freeze([
   'zone',
   'siren',
   'breaker',
-  'breather',
+  'bribe',
   'entry',
   'key',
   'safe',
@@ -179,13 +179,13 @@ export const COPY = Object.freeze({
   guardZone: (alarm, max, delta) =>
     t('status.guardZone', { delta, alarm, max }),
   breaker: (alarm, max) => t('status.breaker', { alarm, max }),
-  breather: (drop, alarm, max) =>
-    t('status.breather', { delta: drop, alarm, max }),
-  breatherZero: (alarm, max) => t('status.breatherZero', { alarm, max }),
-  breatherZone: (drop, zoneDelta, alarm, max) =>
-    t('status.breatherZone', { delta: drop, zoneDelta, alarm, max }),
-  breatherZeroZone: (zoneDelta, alarm, max) =>
-    t('status.breatherZeroZone', { zoneDelta, alarm, max }),
+  bribe: (drop, alarm, max) =>
+    t('status.bribe', { delta: drop, alarm, max }),
+  bribeZero: (alarm, max) => t('status.bribeZero', { alarm, max }),
+  bribeZone: (drop, zoneDelta, alarm, max) =>
+    t('status.bribeZone', { delta: drop, zoneDelta, alarm, max }),
+  bribeZeroZone: (zoneDelta, alarm, max) =>
+    t('status.bribeZeroZone', { zoneDelta, alarm, max }),
   zoneSuffix: (alarm, max, delta) =>
     t('status.zoneSuffix', { delta, alarm, max }),
   lost: (max) => t('status.lost', { max }),
@@ -331,8 +331,8 @@ export const COPY = Object.freeze({
     if (cell.type === CELL.BREAKER) {
       return t('descriptions.cell.breaker');
     }
-    if (cell.type === CELL.BREATHER) {
-      return t('descriptions.cell.breather');
+    if (cell.type === CELL.BRIBE) {
+      return t('descriptions.cell.bribe');
     }
     if (cell.type === CELL.PLAN) {
       return cell.planType === PLAN_TYPE.GUARD
@@ -428,8 +428,8 @@ export const COPY = Object.freeze({
         cell.adjacent,
       )}`;
     }
-    if (cell.type === CELL.BREATHER) {
-      return `${base}, ${t('aria.breather')}, ${threatsNearby(
+    if (cell.type === CELL.BRIBE) {
+      return `${base}, ${t('aria.bribe')}, ${threatsNearby(
         cell.adjacent,
       )}`;
     }

@@ -123,7 +123,7 @@ function baseCuesFor(event) {
       return [cue(CUE.guard)];
     case EVENT.BREAKER:
       return [cue(CUE.safeUnlock)];
-    case EVENT.BREATHER:
+    case EVENT.BRIBE:
       return [cue(CUE.safeUnlock)];
     case EVENT.LOST:
       return [cue(CUE.lose)];
