@@ -236,9 +236,9 @@ function applyThreat(run, index, type) {
 }
 
 /**
- * V1 camera-zone rule: the first hidden cell opened in a live zone adds +10
- * per live zone and spends those zones. Runs after the opened cell's own
- * effect.
+ * V1.1 camera-zone rule: every hidden cell opened in a live zone adds +10
+ * per live zone. Zones stay live until a breaker switches the cameras off
+ * (`zone: 'spent'`). Runs after the opened cell's own effect.
  */
 function applyCameraZoneAfterOpen(before, index, outcome, hidden) {
   if (
@@ -264,11 +264,7 @@ function applyCameraZoneAfterOpen(before, index, outcome, hidden) {
 
   const zoneDelta = zoneCameras.length * CAMERA_ALARM;
   const alarm = Math.min(outcome.run.alarmMax, outcome.run.alarm + zoneDelta);
-  const cells = floor.cells.slice();
-  for (const cameraIndex of zoneCameras) {
-    cells[cameraIndex] = { ...cells[cameraIndex], zone: 'spent' };
-  }
-  let next = replaceFloor(outcome.run, { ...floor, cells });
+  let next = outcome.run;
 
   if (alarm >= next.alarmMax) {
     next = revealAllCurrent({

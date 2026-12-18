@@ -80,19 +80,19 @@ export const en = {
     guardMany: 'guards',
     cameraLive: 'Camera. Zone is live. Alarm {alarm}/{max}.',
     cameraLiveZone:
-      'Camera. Zone is live; the previous one triggered: +{delta}. Alarm {alarm}/{max}.',
+      'Camera. Zone is live; camera zone: +{delta}. Alarm {alarm}/{max}.',
     cameraSpent: 'Camera. Zone is spent. Alarm {alarm}/{max}.',
-    cameraZone: 'Camera zone spent: +{delta}. Alarm {alarm}/{max}.',
+    cameraZone: 'Camera zone: +{delta}. Alarm {alarm}/{max}.',
     guardZone:
-      'Guard and camera zone spent: +{delta}. Alarm {alarm}/{max}.',
-    zoneSuffix: ' Camera zone spent: +{delta}. Alarm {alarm}/{max}.',
+      'Guard and camera zone: +{delta}. Alarm {alarm}/{max}.',
+    zoneSuffix: ' Camera zone: +{delta}. Alarm {alarm}/{max}.',
     breaker: 'Breaker. Cameras on this floor are off. Alarm {alarm}/{max}.',
     breather: 'Bribe. Alarm -{delta}. Alarm {alarm}/{max}.',
     breatherZero: 'Bribe. No alarm to lower. Alarm {alarm}/{max}.',
     breatherZone:
-      'Bribe. Alarm -{delta}; camera zone spent: +{zoneDelta}. Alarm {alarm}/{max}.',
+      'Bribe. Alarm -{delta}; camera zone: +{zoneDelta}. Alarm {alarm}/{max}.',
     breatherZeroZone:
-      'Bribe. No alarm to lower; camera zone spent: +{zoneDelta}. Alarm {alarm}/{max}.',
+      'Bribe. No alarm to lower; camera zone: +{zoneDelta}. Alarm {alarm}/{max}.',
     lost: 'Caught. Alarm {max}/{max}.',
     keyFound: 'Key found. It opens the locked safe on this floor.',
     planObject: 'Object plan found. It applies on the next floor.',
@@ -171,7 +171,7 @@ export const en = {
     activeCamera: 'active',
     cameraZoneLive: 'zone live',
     cameraZoneSpent: 'zone spent',
-    inCameraZone: 'in camera zone, opening costs 10 alarm',
+    inCameraZone: 'in camera zone, opening costs 10 alarm per zone',
     chordReady: 'tap opens unmarked neighbours',
     riskyStep: 'opening may reach max alarm',
     alreadyTriggeredGuard: 'already triggered',
@@ -285,7 +285,7 @@ export const en = {
       },
       zone: {
         name: 'Live zone',
-        text: 'The eight neighbours of an open camera; hidden cells in the zone have a reddish background. The first hidden cell opened in the zone adds 10 to the alarm; then the zone goes out.',
+        text: 'The eight neighbours of an open camera; hidden cells in the zone have a reddish background. Every hidden cell opened in the zone adds 10 to the alarm for each live zone; the zone stays live until the cameras are switched off.',
       },
       siren: {
         name: 'Siren',
